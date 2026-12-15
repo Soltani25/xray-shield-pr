@@ -61,6 +61,26 @@ npm run dev
 npm run build
 ```
 
+## 🌐 استقرار در GitHub Pages
+
+پروژه به صورت خودکار با GitHub Actions به GitHub Pages deploy می‌شود.
+
+### فعال‌سازی GitHub Pages:
+1. به مخزن خود بروید
+2. **Settings → Pages**
+3. در بخش **Source**، گزینه **Deploy from a branch** را انتخاب کنید
+4. Branch را روی **gh-pages** و پوشه را روی **/ (root)** تنظیم کنید
+5. **Save** را بزنید
+
+### آدرس وب‌سایت:
+```
+https://YOUR_USERNAME.github.io/xray-shield-pro/
+```
+
+### GitHub Actions:
+- **CI Build Check**: هر push و pull request را بررسی می‌کند
+- **Deploy to GitHub Pages**: به صورت خودکار روی شاخه main deploy می‌کند
+
 ## 📱 نحوه استفاده
 
 ### لینک اشتراک
