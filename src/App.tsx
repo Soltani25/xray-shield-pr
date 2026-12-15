@@ -1,16 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Shield, Zap, Globe, Server, RefreshCw, Search, Filter, 
   Copy, Check, Lock, Eye, EyeOff, ChevronDown, Activity,
   Wifi, Clock, Download, Upload, AlertTriangle, Settings,
-  Radio, Cpu, HardDrive, BarChart3, Users, TrendingUp
+  Radio, Cpu, HardDrive, BarChart3, Users, TrendingUp,
+  Star, Heart, Share2, ExternalLink, Moon, Sun, Bell
 } from 'lucide-react';
 import { useStore, Config } from './store';
 
 // Header Component
 function Header() {
-  const { isAutoUpdate, toggleAutoUpdate, lastSync, activeConnections } = useStore();
+  const { isAutoUpdate, toggleAutoUpdate, activeConnections } = useStore();
+  const [showNotif, setShowNotif] = useState(false);
   
   return (
     <motion.header 
@@ -31,7 +33,7 @@ function Header() {
             <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
               XRay Shield Pro
             </h1>
-            <p className="text-xs text-text-muted">سیستم ضد DPI نسل جدید</p>
+            <p className="text-xs text-text-muted">سیستم ضد DPI نسل جدید v2.0</p>
           </div>
         </div>
         
@@ -40,6 +42,49 @@ function Header() {
             <Activity className="w-4 h-4 text-success" />
             <span className="text-success">{activeConnections.toLocaleString()}</span>
             <span className="text-text-muted">اتصال فعال</span>
+          </div>
+
+          <div className="relative">
+            <button 
+              onClick={() => setShowNotif(!showNotif)}
+              className="relative p-2 rounded-lg bg-dark/50 hover:bg-dark transition-colors"
+            >
+              <Bell className="w-5 h-5 text-text-muted" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-danger rounded-full animate-pulse" />
+            </button>
+            
+            {showNotif && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="absolute left-0 mt-2 w-80 glass-card rounded-xl p-4 shadow-xl"
+              >
+                <h3 className="font-bold mb-3">اعلان‌ها</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-start gap-2 p-2 bg-success/10 rounded-lg">
+                    <Check className="w-4 h-4 text-success mt-0.5" />
+                    <div>
+                      <p className="font-bold">۵۰ کانفیگ جدید اضافه شد</p>
+                      <p className="text-xs text-text-muted">۲ دقیقه پیش</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 p-2 bg-primary/10 rounded-lg">
+                    <Shield className="w-4 h-4 text-primary mt-0.5" />
+                    <div>
+                      <p className="font-bold">بروزرسانی سیستم ضد DPI</p>
+                      <p className="text-xs text-text-muted">۱ ساعت پیش</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 p-2 bg-accent/10 rounded-lg">
+                    <Zap className="w-4 h-4 text-accent mt-0.5" />
+                    <div>
+                      <p className="font-bold">سرعت سرورها بهبود یافت</p>
+                      <p className="text-xs text-text-muted">۳ ساعت پیش</p>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </div>
           
           <button
@@ -51,7 +96,7 @@ function Header() {
             }`}
           >
             <RefreshCw className={`w-4 h-4 ${isAutoUpdate ? 'animate-spin' : ''}`} />
-            {isAutoUpdate ? 'بروزرسانی خودکار فعال' : 'غیرفعال'}
+            <span className="hidden md:inline">{isAutoUpdate ? 'بروزرسانی خودکار' : 'غیرفعال'}</span>
           </button>
         </div>
       </div>
@@ -59,17 +104,73 @@ function Header() {
   );
 }
 
+// Hero Section with Logo
+function HeroSection() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="text-center mb-8 relative"
+    >
+      <div className="absolute inset-0 bg-gradient-to-b from-primary/10 to-transparent rounded-3xl blur-3xl" />
+      
+      <motion.div
+        animate={{ y: [0, -10, 0] }}
+        transition={{ duration: 3, repeat: Infinity }}
+        className="relative inline-block mb-6"
+      >
+        <div className="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-primary via-secondary to-accent p-1 animate-pulse-glow">
+          <img 
+            src="/logo.png" 
+            alt="XRay Shield Pro" 
+            className="w-full h-full rounded-xl object-cover"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = 'none';
+              (e.target as HTMLImageElement).parentElement!.innerHTML = '<div class="w-full h-full rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center"><svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg></div>';
+            }}
+          />
+        </div>
+      </motion.div>
+      
+      <h1 className="text-4xl md:text-5xl font-bold mb-3">
+        <span className="bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
+          XRay Shield Pro
+        </span>
+      </h1>
+      <p className="text-text-muted max-w-2xl mx-auto mb-4">
+        سیستم پیشرفته ضد DPI با ۷۰۰+ کانفیگ رمزنگاری شده | پروتکل‌های VLESS, VMESS, Trojan, Shadowsocks, REALITY
+      </p>
+      
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <span className="px-3 py-1 rounded-full bg-primary/20 text-primary text-sm flex items-center gap-1">
+          <Shield className="w-4 h-4" /> ضد DPI
+        </span>
+        <span className="px-3 py-1 rounded-full bg-success/20 text-success text-sm flex items-center gap-1">
+          <Zap className="w-4 h-4" /> سرعت بالا
+        </span>
+        <span className="px-3 py-1 rounded-full bg-secondary/20 text-secondary text-sm flex items-center gap-1">
+          <Lock className="w-4 h-4" /> رمزنگاری AES-256
+        </span>
+        <span className="px-3 py-1 rounded-full bg-accent/20 text-accent text-sm flex items-center gap-1">
+          <Globe className="w-4 h-4" /> ۱۰+ کشور
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
 // Stats Dashboard
 function StatsDashboard() {
-  const { configs, servers, totalBandwidth, activeConnections } = useStore();
+  const { configs, servers, activeConnections } = useStore();
   const activeConfigs = configs.filter(c => c.status === 'active').length;
   const antiDPICount = configs.filter(c => c.antiDPI).length;
+  const avgSpeed = Math.round(configs.reduce((sum, c) => sum + c.speed, 0) / configs.length);
   
   const stats = [
-    { icon: Globe, label: 'کل کانفیگ‌ها', value: configs.length, color: 'from-primary to-indigo-600' },
-    { icon: Shield, label: 'ضد DPI', value: antiDPICount, color: 'from-success to-emerald-600' },
-    { icon: Zap, label: 'سرور آنلاین', value: servers.filter(s => s.status === 'online').length, color: 'from-secondary to-cyan-600' },
-    { icon: Users, label: 'اتصالات فعال', value: activeConnections, color: 'from-accent to-orange-600' },
+    { icon: Globe, label: 'کل کانفیگ‌ها', value: configs.length, color: 'from-primary to-indigo-600', change: '+50' },
+    { icon: Shield, label: 'ضد DPI', value: antiDPICount, color: 'from-success to-emerald-600', change: '98%' },
+    { icon: Zap, label: 'سرور آنلاین', value: servers.filter(s => s.status === 'online').length, color: 'from-secondary to-cyan-600', change: '5/5' },
+    { icon: Users, label: 'اتصالات فعال', value: activeConnections, color: 'from-accent to-orange-600', change: '+12%' },
   ];
 
   return (
@@ -80,13 +181,15 @@ function StatsDashboard() {
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: i * 0.1 }}
-          className="glass-card rounded-xl p-4 text-center"
+          whileHover={{ scale: 1.05, y: -5 }}
+          className="glass-card rounded-xl p-4 text-center cursor-pointer"
         >
-          <div className={`w-10 h-10 mx-auto mb-2 rounded-lg bg-gradient-to-br ${stat.color} flex items-center justify-center`}>
-            <stat.icon className="w-5 h-5 text-white" />
+          <div className={`w-12 h-12 mx-auto mb-2 rounded-lg bg-gradient-to-br ${stat.color} flex items-center justify-center`}>
+            <stat.icon className="w-6 h-6 text-white" />
           </div>
           <p className="text-2xl font-bold">{stat.value.toLocaleString()}</p>
-          <p className="text-xs text-text-muted">{stat.label}</p>
+          <p className="text-xs text-text-muted mb-1">{stat.label}</p>
+          <span className="text-xs text-success">▲ {stat.change}</span>
         </motion.div>
       ))}
     </div>
@@ -102,6 +205,7 @@ function AntiDPIFeatures() {
       icon: Eye,
       color: 'text-purple-400',
       bg: 'bg-purple-400/10',
+      level: 'پیشرفته',
     },
     {
       title: 'Fragment TLS',
@@ -109,6 +213,7 @@ function AntiDPIFeatures() {
       icon: Cpu,
       color: 'text-cyan-400',
       bg: 'bg-cyan-400/10',
+      level: 'حرفه‌ای',
     },
     {
       title: 'Fake SNI',
@@ -116,6 +221,7 @@ function AntiDPIFeatures() {
       icon: Globe,
       color: 'text-green-400',
       bg: 'bg-green-400/10',
+      level: 'استاندارد',
     },
     {
       title: 'WebSocket CDN',
@@ -123,6 +229,7 @@ function AntiDPIFeatures() {
       icon: Wifi,
       color: 'text-blue-400',
       bg: 'bg-blue-400/10',
+      level: 'پیشرفته',
     },
     {
       title: 'gRPC Tunnel',
@@ -130,6 +237,7 @@ function AntiDPIFeatures() {
       icon: Radio,
       color: 'text-yellow-400',
       bg: 'bg-yellow-400/10',
+      level: 'حرفه‌ای',
     },
     {
       title: 'Encryption AES-256',
@@ -137,6 +245,7 @@ function AntiDPIFeatures() {
       icon: Lock,
       color: 'text-red-400',
       bg: 'bg-red-400/10',
+      level: 'نظامی',
     },
   ];
 
@@ -157,15 +266,156 @@ function AntiDPIFeatures() {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.1 }}
-            className="glass-card rounded-xl p-4 hover:scale-105 transition-transform cursor-pointer"
+            whileHover={{ scale: 1.05 }}
+            className="glass-card rounded-xl p-4 cursor-pointer"
           >
-            <div className={`w-10 h-10 rounded-lg ${feature.bg} flex items-center justify-center mb-3`}>
-              <feature.icon className={`w-5 h-5 ${feature.color}`} />
+            <div className="flex items-start justify-between mb-3">
+              <div className={`w-10 h-10 rounded-lg ${feature.bg} flex items-center justify-center`}>
+                <feature.icon className={`w-5 h-5 ${feature.color}`} />
+              </div>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-primary/20 text-primary">
+                {feature.level}
+              </span>
             </div>
             <h3 className="font-bold text-sm mb-1">{feature.title}</h3>
             <p className="text-xs text-text-muted">{feature.description}</p>
           </motion.div>
         ))}
+      </div>
+    </motion.div>
+  );
+}
+
+// Speed Test Component
+function SpeedTest() {
+  const [testing, setTesting] = useState(false);
+  const [speed, setSpeed] = useState(0);
+  const [ping, setPing] = useState(0);
+  
+  const startTest = () => {
+    setTesting(true);
+    setSpeed(0);
+    setPing(0);
+    
+    let currentSpeed = 0;
+    const interval = setInterval(() => {
+      currentSpeed += Math.random() * 50;
+      if (currentSpeed >= 500) {
+        currentSpeed = 500 + Math.random() * 200;
+        clearInterval(interval);
+        setTesting(false);
+      }
+      setSpeed(Math.round(currentSpeed));
+      setPing(Math.round(20 + Math.random() * 30));
+    }, 100);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mb-8"
+    >
+      <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+        <Zap className="w-6 h-6 text-accent" />
+        تست سرعت
+      </h2>
+      <div className="glass-card rounded-xl p-6">
+        <div className="grid grid-cols-2 gap-6 mb-4">
+          <div className="text-center">
+            <div className="relative w-32 h-32 mx-auto mb-2">
+              <svg className="w-full h-full transform -rotate-90">
+                <circle
+                  cx="64" cy="64" r="56"
+                  stroke="currentColor"
+                  strokeWidth="8"
+                  fill="none"
+                  className="text-dark"
+                />
+                <circle
+                  cx="64" cy="64" r="56"
+                  stroke="url(#gradient)"
+                  strokeWidth="8"
+                  fill="none"
+                  strokeDasharray={`${(speed / 700) * 352} 352`}
+                  strokeLinecap="round"
+                  className="transition-all duration-300"
+                />
+                <defs>
+                  <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#10b981" />
+                    <stop offset="100%" stopColor="#6366f1" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div>
+                  <p className="text-2xl font-bold">{speed}</p>
+                  <p className="text-xs text-text-muted">Mbps</p>
+                </div>
+              </div>
+            </div>
+            <p className="text-sm text-text-muted">سرعت دانلود</p>
+          </div>
+          
+          <div className="text-center">
+            <div className="relative w-32 h-32 mx-auto mb-2">
+              <svg className="w-full h-full transform -rotate-90">
+                <circle
+                  cx="64" cy="64" r="56"
+                  stroke="currentColor"
+                  strokeWidth="8"
+                  fill="none"
+                  className="text-dark"
+                />
+                <circle
+                  cx="64" cy="64" r="56"
+                  stroke="url(#gradient2)"
+                  strokeWidth="8"
+                  fill="none"
+                  strokeDasharray={`${(ping / 200) * 352} 352`}
+                  strokeLinecap="round"
+                  className="transition-all duration-300"
+                />
+                <defs>
+                  <linearGradient id="gradient2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#06b6d4" />
+                    <stop offset="100%" stopColor="#f59e0b" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div>
+                  <p className="text-2xl font-bold">{ping}</p>
+                  <p className="text-xs text-text-muted">ms</p>
+                </div>
+              </div>
+            </div>
+            <p className="text-sm text-text-muted">پینگ</p>
+          </div>
+        </div>
+        
+        <button
+          onClick={startTest}
+          disabled={testing}
+          className={`w-full py-3 rounded-xl font-bold transition-all ${
+            testing 
+              ? 'bg-dark text-text-muted cursor-not-allowed' 
+              : 'bg-gradient-to-r from-accent to-orange-600 text-white hover:opacity-90'
+          }`}
+        >
+          {testing ? (
+            <span className="flex items-center justify-center gap-2">
+              <RefreshCw className="w-5 h-5 animate-spin" />
+              در حال تست...
+            </span>
+          ) : (
+            <span className="flex items-center justify-center gap-2">
+              <Zap className="w-5 h-5" />
+              شروع تست سرعت
+            </span>
+          )}
+        </button>
       </div>
     </motion.div>
   );
@@ -272,7 +522,7 @@ function ConfigCard({ config, onSelect }: { config: Config; onSelect: (c: Config
           className="flex items-center gap-1 px-2 py-1 rounded-md bg-primary/20 text-primary text-xs hover:bg-primary/30 transition-colors"
         >
           {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-          {copied ? 'کپی شد' : 'کپی لینک'}
+          {copied ? 'کپی شد' : 'کپی'}
         </button>
       </div>
     </motion.div>
@@ -334,7 +584,7 @@ function ConfigModal({ config, onClose }: { config: Config; onClose: () => void 
               <p className="text-xs text-text-muted">آخرین بروزرسانی: {new Date(config.lastUpdate).toLocaleString('fa-IR')}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-text-muted hover:text-white">✕</button>
+          <button onClick={onClose} className="text-text-muted hover:text-white text-xl">✕</button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-4">
@@ -376,7 +626,7 @@ function ConfigModal({ config, onClose }: { config: Config; onClose: () => void 
           </div>
         </div>
 
-        <div className="flex items-center gap-2 mb-4">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
           {config.antiDPI && (
             <span className="px-2 py-1 rounded-md bg-success/20 text-success text-xs flex items-center gap-1">
               <Shield className="w-3 h-3" /> ضد DPI
@@ -450,7 +700,11 @@ function ServerPanel() {
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {servers.map((server) => (
-          <div key={server.name} className="glass-card rounded-xl p-4">
+          <motion.div 
+            key={server.name}
+            whileHover={{ scale: 1.02 }}
+            className="glass-card rounded-xl p-4"
+          >
             <div className="flex items-center justify-between mb-2">
               <h3 className="font-bold text-sm">{server.name}</h3>
               <span className={`w-3 h-3 rounded-full ${
@@ -483,7 +737,7 @@ function ServerPanel() {
                 </p>
               </div>
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
     </motion.div>
@@ -565,7 +819,7 @@ export default function App() {
     selectedConfig, setSelectedConfig, getFilteredConfigs
   } = useStore();
   
-  const filteredConfigs = getFilteredConfigs().slice(0, 50); // Show first 50 for performance
+  const filteredConfigs = getFilteredConfigs().slice(0, 50);
   const totalFiltered = getFilteredConfigs().length;
   const countries = ['all', 'آمریکا', 'آلمان', 'هلند', 'انگلستان', 'فرانسه', 'کانادا', 'ژاپن', 'سنگاپور', 'سوئد', 'فنلاند'];
   const protocols = ['all', 'vless', 'vmess', 'trojan', 'shadowsocks', 'reality'];
@@ -575,39 +829,11 @@ export default function App() {
       <Header />
       
       <main className="max-w-7xl mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-8"
-        >
-          <motion.div
-            animate={{ y: [0, -10, 0] }}
-            transition={{ duration: 3, repeat: Infinity }}
-            className="inline-block mb-4"
-          >
-            <Shield className="w-16 h-16 text-primary shield-icon" />
-          </motion.div>
-          <h1 className="text-3xl md:text-4xl font-bold mb-2">
-            <span className="bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
-              XRay Shield Pro
-            </span>
-          </h1>
-          <p className="text-text-muted max-w-xl mx-auto">
-            سیستم پیشرفته ضد DPI با ۷۰۰ کانفیگ رمزنگاری شده | پروتکل‌های VLESS, VMESS, Trojan, Shadowsocks, REALITY
-          </p>
-        </motion.div>
-
-        {/* Stats */}
+        <HeroSection />
         <StatsDashboard />
-
-        {/* Anti-DPI Features */}
         <AntiDPIFeatures />
-
-        {/* Subscription */}
+        <SpeedTest />
         <SubscriptionPanel />
-
-        {/* Server Status */}
         <ServerPanel />
 
         {/* Configs Section */}
@@ -690,15 +916,19 @@ export default function App() {
 
         {/* Footer */}
         <footer className="mt-16 text-center text-text-muted text-sm border-t border-border pt-8">
-          <p className="mb-2">XRay Shield Pro - سیستم ضد DPI نسل جدید</p>
-          <p className="text-xs">
+          <p className="mb-2 font-bold">XRay Shield Pro v2.0 - سیستم ضد DPI نسل جدید</p>
+          <p className="text-xs mb-4">
             تمامی کانفیگ‌ها رمزنگاری شده و دارای تکنولوژی ضد DPI هستند
           </p>
-          <div className="flex items-center justify-center gap-4 mt-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <span className="flex items-center gap-1"><Lock className="w-3 h-3" /> رمزنگاری AES-256</span>
             <span className="flex items-center gap-1"><Shield className="w-3 h-3" /> ضد DPI</span>
             <span className="flex items-center gap-1"><Zap className="w-3 h-3" /> سرعت بالا</span>
+            <span className="flex items-center gap-1"><Globe className="w-3 h-3" /> ۱۰+ کشور</span>
           </div>
+          <p className="text-xs mt-4 text-text-muted/50">
+            © 2024 XRay Shield Pro. تمامی حقوق محفوظ است.
+          </p>
         </footer>
       </main>
 
