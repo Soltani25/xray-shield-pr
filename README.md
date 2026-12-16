@@ -1,136 +1,67 @@
-# 🛡️ XRay Shield Pro - سیستم ضد DPI نسل جدید
+# XRay Shield Pro
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Configs-700+-blue?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Protocol-VLESS%20%7C%20VMESS%20%7C%20Trojan%20%7C%20SS%20%7C%20REALITY-green?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Anti--DPI-Active-red?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Encryption-AES--256--GCM-purple?style=for-the-badge" />
-</p>
+سیستم ضد DPI با پشتیبانی از پروتکل‌های **VLESS**, **VMESS**, **Trojan**, **Shadowsocks** و **REALITY**.
+این پروژه یک ابزار واقعی است: کانفیگ‌ها از مدل داده واحد تولید می‌شوند، هر کانفیگ قبل از نمایش یا کپی اعتبارسنجی می‌شود و لینک‌ها و JSON‌ها فقط برای کانفیگ‌های معتبر ساخته می‌شوند.
 
-## ✨ ویژگی‌ها
+## تکنولوژی
 
-### 🔒 پروتکل‌های پشتیبانی شده
-- **VLESS** - پروتکل سبک و سریع نسل جدید
-- **VMESS** - پروتکل کلاسیک با رمزنگاری قوی
-- **Trojan** - پروتکل مخفی با ظاهر ترافیک عادی
-- **Shadowsocks** - پروتکل ساده و سریع
-- **REALITY** - پروتکل غیرقابل تشخیص توسط DPI
+- React 18 + TypeScript + Vite 6
+- Zustand برای state
+- Tailwind CSS v4 (via @tailwindcss/vite)
+- framer-motion برای انیمیشن
+- qrcode.react برای نمایش QR Code
+- Vitest برای تست خودکار
+- ESLint (flat config) برای لینگ
 
-### 🛡️ تکنولوژی‌های ضد DPI
-| تکنولوژی | توضیحات |
-|----------|---------|
-| REALITY Protocol | غیرقابل تشخیص توسط سیستم‌های DPI |
-| Fragment TLS | تکه‌تکه کردن handshake برای عبور از فایروال |
-| Fake SNI | استفاده از SNI جعلی سایت‌های معتبر |
-| WebSocket CDN | اتصال از طریق CDN با ترافیک وبسایت واقعی |
-| gRPC Tunnel | تونل gRPC با ظاهر ترافیک Google |
-| AES-256-GCM | رمزنگاری نظامی ۲۵۶ بیتی |
-
-### 🌍 سرورها
-- 🇺🇸 آمریکا (East & West)
-- 🇩🇪 آلمان
-- 🇳🇱 هلند
-- 🇬🇧 انگلستان
-- 🇫🇷 فرانسه
-- 🇨🇦 کانادا
-- 🇯🇵 ژاپن
-- 🇸🇬 سنگاپور
-- 🇸🇪 سوئد
-- 🇫🇮 فنلاند
-
-### ⚡ قابلیت‌ها
-- ۷۰۰+ کانفیگ بروزرسانی شده
-- بروزرسانی هوشمند خودکار هر ۲۴ ساعت
-- لینک اشتراک (Subscription)
-- فیلتر بر اساس پروتکل و کشور
-- مرتب‌سازی بر اساس سرعت و پینگ
-- رابط کاربری فارسی (RTL)
-- کپی سریع لینک کانفیگ
-- نمایش جزئیات کامل هر کانفیگ
-
-## 🚀 نصب و راه‌اندازی
+## دستورات
 
 ```bash
-# نصب وابستگی‌ها
-npm install
-
-# اجرای حالت توسعه
-npm run dev
-
-# بیلد برای تولید
-npm run build
+npm install      # نصب وابستگی‌ها
+npm run dev      # اجرای dev server
+npm run build    # ساخت production
+npm run typecheck
+npm run test     # تست‌های Vitest
+npm run lint     # ESLint
 ```
 
-## 🌐 استقرار در GitHub Pages
+## ساختار
 
-پروژه به صورت خودکار با GitHub Actions به GitHub Pages deploy می‌شود.
-
-### فعال‌سازی GitHub Pages:
-1. به مخزن خود بروید
-2. **Settings → Pages**
-3. در بخش **Source**، گزینه **Deploy from a branch** را انتخاب کنید
-4. Branch را روی **gh-pages** و پوشه را روی **/ (root)** تنظیم کنید
-5. **Save** را بزنید
-
-### آدرس وب‌سایت:
 ```
-https://YOUR_USERNAME.github.io/xray-shield-pro/
-```
-
-### GitHub Actions:
-- **CI Build Check**: هر push و pull request را بررسی می‌کند
-- **Deploy to GitHub Pages**: به صورت خودکار روی شاخه main deploy می‌کند
-
-## 📱 نحوه استفاده
-
-### لینک اشتراک
-لینک اشتراک را در اپلیکیشن‌های زیر وارد کنید:
-- **v2rayN** (ویندوز)
-- **v2rayNG** (اندروید)
-- **Streisand** (iOS)
-- **NekoBox** (اندروید)
-- **Hiddify** (کراس پلتفرم)
-
-### کانفیگ تکی
-هر کانفیگ را می‌توانید به صورت تکی کپی و استفاده کنید.
-
-## 🔧 ساختار پروتکل‌ها
-
-### VLESS + REALITY
-```
-vless://uuid@server:port?encryption=none&type=grpc&security=reality&sni=www.google.com&fp=chrome&pbk=publickey&sid=shortid#name
+src/
+  configs/index.ts            # منبع واحد کانفیگ‌ها (بدون داده جعلی)
+  store.ts                    # Zustand store + تبدیل RawConfig به ConfigItem
+  utils/configValidator.ts    # اعتبارسنجی، ساخت JSON و لینک برای هر پروتکل
+  utils/configValidator.test.ts
+  App.tsx                     # رابط کاربری (فارسی، راست‌چین)
+vite.config.ts
+tsconfig.json
+eslint.config.js
+.env.example
+.github/workflows/ci.yml
+.github/workflows/deploy.yml
 ```
 
-### VMESS + WebSocket + TLS
-```
-vmess://base64encodedconfig
-```
+## مدل داده و قوانین اعتبارسنجی
 
-### Trojan + gRPC
-```
-trojan://password@server:port?security=tls&sni=www.cloudflare.com&type=grpc#name
-```
+- **Shadowsocks**: فیلدهای `server`, `port` (یا `server_port`), `method`, `password`, `name` الزامی است. رمز هرگز به‌عنوان UUID استفاده نمی‌شود. روش‌های مجاز: `aes-256-gcm`, `aes-256-cfb`, `aes-256-ctr`, `chacha20-ietf-poly1305`, `chacha20-ietf-cipher`.
+- **VLESS**: `uuid` معتبر، `server`, `port`, `encryption` (`none|aes-256-gcm|chacha20-ietf-poly1305`), `network` (`tcp|ws|grpc|h2|httpupgrade|splithttp`) و `sni` در صورت فعال بودن TLS.
+- **VMess**: `uuid`, `server`, `port`, `alterId`، `network`، `tls` و `sni` در صورت فعال بودن TLS.
+- **Trojan**: `password`, `server`, `port`, `tls` (باید `tls` باشد) و `sni`.
+- **REALITY**: `publicKey`, `shortId` معتبر.
 
-## 🛡️ تکنیک‌های مخفی ضد DPI
+اگر رمز واقعی وجود ندارد، تولید کانفیگ و لینک متوقف می‌شود و دقیقاً خطای مربوطه در UI نشان داده می‌شود (مثلاً `Shadowsocks password is not specified.`).
 
-1. **تشخیص‌گریزی REALITY**: استفاده از TLS حقیقی به جای جعل
-2. **Fragment**: تقسیم بسته‌های TLS به قطعات کوچک
-3. **Fingerprint Mimic**: تقلید اثر انگشت مرورگرهای واقعی
-4. **SNI Spoofing**: نمایش SNI سایت‌های معتبر
-5. **Traffic Obfuscation**: مبهم‌سازی ترافیک
+## لینک‌های استاندارد
 
-## 📊 آمار
+- Shadowsocks: `ss://<base64("method:password")>@<server>:<port>#<name>`
+- VLESS: `vless://<uuid>@<server>:<port>?encryption=...&type=...&security=...&sni=...#<name>`
+- VMess: `vmess://<base64(JSON)>` (JSON شامل `v`, `ps`, `add`, `port`, `id`, `aid`, `net`, `tls`, `sni`)
+- Trojan: `trojan://:<password>@<server>:<port>?security=tls&sni=...&type=...#<name>`
 
-| شاخص | مقدار |
-|------|-------|
-| تعداد کانفیگ | ۷۰۰+ |
-| پروتکل‌ها | ۵ نوع |
-| سرورها | ۱۰+ کشور |
-| آپتایم | ۹۹.۸% |
-| بروزرسانی | هر ۲۴ ساعت |
+## Environment Variables
 
-## ⚠️ سلب مسئولیت
-این پروژه صرفاً جهت اهداف آموزشی و تحقیقاتی توسعه داده شده است.
+فایل `.env.example` را ببینید. رمز واقعی هرگز در کد، VITE_ variables، .env عمومی یا لاگ قرار نمی‌گیرد. این یک frontend استاتیک است و متغیرهای سرور فقط Backend می‌تواند فراهم کند.
 
-## 📄 لایسنس
-MIT License
+## گزارش کامل
+
+گزارش کامل کار (علت خطا، فایل‌ها، نتایج) در [`REPORT.md`](./REPORT.md) آمده است.
