@@ -19,16 +19,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Require VPS secrets
         env:
-          HOST: \${{ secrets.XRAY_SSH_HOST }}
-          USER: \${{ secrets.XRAY_SSH_USER }}
-          KEY: \${{ secrets.XRAY_SSH_PRIVATE_KEY }}
-          KNOWN: \${{ secrets.XRAY_SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.XRAY_SSH_HOST }}
+          USER: ${{ secrets.XRAY_SSH_USER }}
+          KEY: ${{ secrets.XRAY_SSH_PRIVATE_KEY }}
+          KNOWN: ${{ secrets.XRAY_SSH_KNOWN_HOSTS }}
         run: |
           test -n "$HOST" && test -n "$USER" && test -n "$KEY" && test -n "$KNOWN" || { echo "::error::Set the four XRAY_SSH_* repository secrets"; exit 1; }
       - name: Configure SSH
         env:
-          KEY: \${{ secrets.XRAY_SSH_PRIVATE_KEY }}
-          KNOWN: \${{ secrets.XRAY_SSH_KNOWN_HOSTS }}
+          KEY: ${{ secrets.XRAY_SSH_PRIVATE_KEY }}
+          KNOWN: ${{ secrets.XRAY_SSH_KNOWN_HOSTS }}
         run: |
           mkdir -p -m 700 ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
@@ -36,15 +36,15 @@ jobs:
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
       - name: Upload installer
         env:
-          HOST: \${{ secrets.XRAY_SSH_HOST }}
-          USER: \${{ secrets.XRAY_SSH_USER }}
+          HOST: ${{ secrets.XRAY_SSH_HOST }}
+          USER: ${{ secrets.XRAY_SSH_USER }}
         run: scp scripts/deploy-existing-xray-inbound.sh "$USER@$HOST:/tmp/xray-shield-install.sh"
       - name: Install inbound and show client link
         env:
-          HOST: \${{ secrets.XRAY_SSH_HOST }}
-          USER: \${{ secrets.XRAY_SSH_USER }}
-          PORT: \${{ inputs.port }}
-          SNI: \${{ inputs.sni }}
+          HOST: ${{ secrets.XRAY_SSH_HOST }}
+          USER: ${{ secrets.XRAY_SSH_USER }}
+          PORT: ${{ inputs.port }}
+          SNI: ${{ inputs.sni }}
         run: |
           ssh "$USER@$HOST" "sudo env XRAY_PORT='$PORT' XRAY_REALITY_SNI='$SNI' bash /tmp/xray-shield-install.sh" | tee result.txt
           grep -q '^DEPLOY_OK$' result.txt
@@ -56,6 +56,6 @@ jobs:
       - name: Remove remote installer
         if: always()
         env:
-          HOST: \${{ secrets.XRAY_SSH_HOST }}
-          USER: \${{ secrets.XRAY_SSH_USER }}
+          HOST: ${{ secrets.XRAY_SSH_HOST }}
+          USER: ${{ secrets.XRAY_SSH_USER }}
         run: ssh "$USER@$HOST" 'sudo rm -f /tmp/xray-shield-install.sh' || true
