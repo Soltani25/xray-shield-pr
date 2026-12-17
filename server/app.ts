@@ -9,6 +9,7 @@
 // the browser generates. Request bodies and xray output are never logged.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { buildXrayConfig, type RawConfig } from '../src/utils/configValidator';
+import { buildSubscription, describeNodes, readRegisteredNodes } from './nodes';
 import {
   DEFAULT_TIMEOUT_MS,
   DEFAULT_XRAY_VERSION,
@@ -43,6 +44,16 @@ export interface AppOptions {
 interface RateEntry {
   count: number;
   resetAt: number;
+}
+
+function timingSafeTokenEqual(a: string, b: string): boolean {
+  // Constant-time comparison for equal-length UTF-8 token strings.
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i += 1) diff |= left[i] ^ right[i];
+  return diff === 0;
 }
 
 function normalizeOrigin(origin: string): string {
@@ -137,7 +148,7 @@ export function createApp(options: AppOptions = {}) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Max-Age', '600');
     return true;
   };
@@ -196,6 +207,57 @@ export function createApp(options: AppOptions = {}) {
         uptimeSeconds: Math.round(process.uptime()),
         time: new Date(now()).toISOString(),
       });
+      return;
+    }
+
+    if (pathname === '/api/nodes') {
+      if (method !== 'GET') {
+        sendJson(res, 405, { ok: false, errors: ['Method not allowed'] }, { Allow: 'GET, OPTIONS' });
+        return;
+      }
+      try {
+        const nodes = describeNodes(readRegisteredNodes());
+        sendJson(res, 200, {
+          ok: true,
+          total: nodes.length,
+          ready: nodes.filter((node) => node.ready).length,
+          nodes: nodes.map(({ id, name, protocol, server, port, ready, errors }) => ({
+            id, name, protocol, server, port, ready, ...(errors ? { errors } : {}),
+          })),
+          note: 'Node metadata only. Render is the control plane; each listed endpoint must be a separately reachable Xray server.',
+        });
+      } catch {
+        sendJson(res, 503, { ok: false, errors: ['Node registry is misconfigured. Check XRAY_NODES_JSON in Render environment.'] });
+      }
+      return;
+    }
+
+    if (pathname === '/api/subscription') {
+      if (method !== 'GET') {
+        sendJson(res, 405, { ok: false, errors: ['Method not allowed'] }, { Allow: 'GET, OPTIONS' });
+        return;
+      }
+      const expectedToken = process.env.SUBSCRIPTION_TOKEN ?? '';
+      const authorization = String(req.headers.authorization ?? '');
+      const suppliedToken = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+      if (!expectedToken || suppliedToken.length !== expectedToken.length ||
+          !timingSafeTokenEqual(suppliedToken, expectedToken)) {
+        sendJson(res, 401, { ok: false, errors: ['A valid Bearer subscription token is required'] }, { 'WWW-Authenticate': 'Bearer' });
+        return;
+      }
+      try {
+        const entries = buildSubscription(readRegisteredNodes());
+        const body = entries.map((entry) => entry.link).join('\\n');
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Length': Buffer.byteLength(body),
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(body);
+      } catch {
+        sendJson(res, 503, { ok: false, errors: ['Node registry is misconfigured. Check XRAY_NODES_JSON in Render environment.'] });
+      }
       return;
     }
 

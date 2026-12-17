@@ -57,6 +57,53 @@ describe('GET /api/health', () => {
   });
 });
 
+describe('node registry and subscription', () => {
+  it('lists only safe node metadata and protects share links with a bearer token', async () => {
+    const previousNodes = process.env.XRAY_NODES_JSON;
+    const previousToken = process.env.SUBSCRIPTION_TOKEN;
+    process.env.XRAY_NODES_JSON = JSON.stringify([
+      { id: 'node-a', name: 'Test node', config: VALID_SS },
+    ]);
+    process.env.SUBSCRIPTION_TOKEN = 'test-subscription-token';
+    try {
+      const base = await start();
+      const inventory = await fetch(`${base}/api/nodes`);
+      expect(inventory.status).toBe(200);
+      const listed = await inventory.json();
+      expect(listed).toMatchObject({ ok: true, total: 1, ready: 1 });
+      expect(JSON.stringify(listed)).not.toContain('test-secret');
+
+      const denied = await fetch(`${base}/api/subscription`);
+      expect(denied.status).toBe(401);
+      const allowed = await fetch(`${base}/api/subscription`, {
+        headers: { Authorization: 'Bearer test-subscription-token' },
+      });
+      expect(allowed.status).toBe(200);
+      const links = await allowed.text();
+      expect(links).toContain('ss://');
+      expect(links).not.toContain('test-secret');
+    } finally {
+      if (previousNodes === undefined) delete process.env.XRAY_NODES_JSON;
+      else process.env.XRAY_NODES_JSON = previousNodes;
+      if (previousToken === undefined) delete process.env.SUBSCRIPTION_TOKEN;
+      else process.env.SUBSCRIPTION_TOKEN = previousToken;
+    }
+  });
+
+  it('fails closed when the registry JSON is malformed', async () => {
+    const previousNodes = process.env.XRAY_NODES_JSON;
+    process.env.XRAY_NODES_JSON = '{bad-json';
+    try {
+      const base = await start();
+      const response = await fetch(`${base}/api/nodes`);
+      expect(response.status).toBe(503);
+    } finally {
+      if (previousNodes === undefined) delete process.env.XRAY_NODES_JSON;
+      else process.env.XRAY_NODES_JSON = previousNodes;
+    }
+  });
+});
+
 describe('POST /api/validate', () => {
   it('runs the runner on the canonical engine config and returns xray output', async () => {
     let received: Record<string, unknown> | null = null;
