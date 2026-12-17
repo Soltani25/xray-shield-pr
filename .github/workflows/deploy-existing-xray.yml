@@ -1,0 +1,61 @@
+name: Deploy Xray inbound to existing VPS
+on:
+  workflow_dispatch:
+    inputs:
+      port:
+        description: Unused TCP port
+        required: true
+        default: "8443"
+      sni:
+        description: REALITY server name
+        required: true
+        default: www.cloudflare.com
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require VPS secrets
+        env:
+          HOST: \${{ secrets.XRAY_SSH_HOST }}
+          USER: \${{ secrets.XRAY_SSH_USER }}
+          KEY: \${{ secrets.XRAY_SSH_PRIVATE_KEY }}
+          KNOWN: \${{ secrets.XRAY_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$HOST" && test -n "$USER" && test -n "$KEY" && test -n "$KNOWN" || { echo "::error::Set the four XRAY_SSH_* repository secrets"; exit 1; }
+      - name: Configure SSH
+        env:
+          KEY: \${{ secrets.XRAY_SSH_PRIVATE_KEY }}
+          KNOWN: \${{ secrets.XRAY_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+      - name: Upload installer
+        env:
+          HOST: \${{ secrets.XRAY_SSH_HOST }}
+          USER: \${{ secrets.XRAY_SSH_USER }}
+        run: scp scripts/deploy-existing-xray-inbound.sh "$USER@$HOST:/tmp/xray-shield-install.sh"
+      - name: Install inbound and show client link
+        env:
+          HOST: \${{ secrets.XRAY_SSH_HOST }}
+          USER: \${{ secrets.XRAY_SSH_USER }}
+          PORT: \${{ inputs.port }}
+          SNI: \${{ inputs.sni }}
+        run: |
+          ssh "$USER@$HOST" "sudo env XRAY_PORT='$PORT' XRAY_REALITY_SNI='$SNI' bash /tmp/xray-shield-install.sh" | tee result.txt
+          grep -q '^DEPLOY_OK$' result.txt
+          {
+            echo '## Xray client configuration'
+            echo 'Keep this link private; it contains the client UUID.'
+            grep -E '^(Server:|Port:|vless://)' result.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove remote installer
+        if: always()
+        env:
+          HOST: \${{ secrets.XRAY_SSH_HOST }}
+          USER: \${{ secrets.XRAY_SSH_USER }}
+        run: ssh "$USER@$HOST" 'sudo rm -f /tmp/xray-shield-install.sh' || true
