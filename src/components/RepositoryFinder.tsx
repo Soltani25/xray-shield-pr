@@ -5,6 +5,7 @@ type Repository = {
   id: number;
   full_name: string;
   html_url: string;
+  clone_url: string;
   description: string | null;
   stargazers_count: number;
   updated_at: string;
@@ -182,8 +183,8 @@ export default function RepositoryFinder() {
                   <button type="button" onClick={() => void copy(item.html_url)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-[11px] font-bold hover:border-primary/50">
                     <Copy className="w-3.5 h-3.5" /> کپی لینک مخزن
                   </button>
-                  <button type="button" onClick={() => void copy(`https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/`)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-[11px] font-bold hover:border-primary/50">
-                    <Copy className="w-3.5 h-3.5" /> کپی الگوی Raw
+                  <button type="button" onClick={() => void copy(item.clone_url)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-[11px] font-bold hover:border-primary/50">
+                    <Copy className="w-3.5 h-3.5" /> کپی لینک Clone
                   </button>
                 </div>
               </article>
