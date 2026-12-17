@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-XRAY_BIN="\${XRAY_BIN:-$(command -v xray || true)}"
-CONFIG="\${XRAY_CONFIG:-/usr/local/etc/xray/config.json}"
-PORT="\${XRAY_PORT:-8443}"
-SNI="\${XRAY_REALITY_SNI:-www.cloudflare.com}"
-DEST="\${XRAY_REALITY_DEST:-www.cloudflare.com:443}"
+XRAY_BIN="${XRAY_BIN:-$(command -v xray || true)}"
+CONFIG="${XRAY_CONFIG:-/usr/local/etc/xray/config.json}"
+PORT="${XRAY_PORT:-8443}"
+SNI="${XRAY_REALITY_SNI:-www.cloudflare.com}"
+DEST="${XRAY_REALITY_DEST:-www.cloudflare.com:443}"
 [[ -n "$XRAY_BIN" && -x "$XRAY_BIN" ]] || { echo "ERROR: Xray binary not found"; exit 1; }
 [[ -f "$CONFIG" ]] || { echo "ERROR: config not found: $CONFIG"; exit 1; }
 command -v jq >/dev/null && command -v openssl >/dev/null || { echo "ERROR: jq and openssl are required"; exit 1; }
