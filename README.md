@@ -126,6 +126,61 @@ npm run fixtures:verify
 $env:XRAY_BIN = "C:\path\to\xray.exe"; npm test
 ```
 
+## Render control plane و اشتراک نودهای Xray
+
+Render در این معماری فقط **control plane/API** است؛ هر نودی که در اشتراک نمایش داده می‌شود باید یک سرور Xray مستقل با IP/دامنه و پورت عمومیِ قابل‌دسترسی باشد. نصب باینری Xray روی Render Web Service آن را به VPN endpoint تبدیل نمی‌کند.
+
+### تنظیم متغیرهای محیطی در Render
+
+در داشبورد سرویس API از بخش Environment این دو متغیر را به‌صورت Secret تنظیم کنید:
+
+- `XRAY_NODES_JSON`: آرایه JSON از نودهای واقعی. هر عضو باید `id`، `name` و `config` داشته باشد. `config` همان ساختار `RawConfig` موتور پروژه است.
+- `SUBSCRIPTION_TOKEN`: یک توکن تصادفی قوی (حداقل 32 بایت تصادفی). این مقدار را در چت، کد فرانت‌اند یا مخزن قرار ندهید.
+
+نمونهٔ ساختار (از اطلاعات واقعی سرور خود استفاده کنید؛ مقادیر زیر صرفاً نمونه‌اند و قابل اتصال نیستند):
+
+```json
+[
+  {
+    "id": "node-de-01",
+    "name": "Germany Node 01",
+    "config": {
+      "protocol": "vless",
+      "server": "YOUR_REAL_SERVER_HOST",
+      "server_port": 443,
+      "uuid": "YOUR_REAL_UUID",
+      "network": "raw",
+      "security": "reality",
+      "sni": "YOUR_CONFIGURED_REALITY_DESTINATION",
+      "realityOpts": {
+        "publicKey": "YOUR_REALITY_PUBLIC_KEY",
+        "shortId": "YOUR_REAL_SHORT_ID",
+        "fingerprint": "chrome"
+      }
+    }
+  }
+]
+```
+
+این فقط قالب داده است؛ تا وقتی inbound متناظر روی سرور نصب و پورت آن از اینترنت قابل‌دسترسی نباشد، لینک تولیدشده اتصال برقرار نمی‌کند. مقادیر نمونه را عیناً وارد نکنید.
+
+### APIها
+
+- `GET /api/nodes`: فهرست امن نودها و وضعیت اعتبارسنجی ساختاری؛ رمزها و لینک‌های اشتراک را برنمی‌گرداند.
+- `GET /api/subscription`: لینک‌های اشتراک متنی؛ نیازمند هدر `Authorization: Bearer <SUBSCRIPTION_TOKEN>` است و پاسخ `no-store` دارد.
+- `GET /api/health`: سلامت API.
+
+نمونهٔ درخواست اشتراک:
+
+```bash
+curl -H "Authorization: Bearer $SUBSCRIPTION_TOKEN" \
+  https://xray-shield-api.onrender.com/api/subscription
+```
+
+**ماندگاری:** رجیستری از متغیر محیطی Render خوانده می‌شود، نه دیسک یا حافظهٔ موقت. تغییر نودها با ویرایش `XRAY_NODES_JSON` در Render و deploy/restart انجام می‌شود. هیچ API عمومی برای ثبت نود بدون احراز هویت اضافه نشده است.
+
+**محدودیت فعلی:** این نسخه لینک‌ها را از اطلاعات نودهای از پیش راه‌اندازی‌شده می‌سازد؛ از راه دور روی سرور inbound نصب نمی‌کند و اتصال TCP/پینگ را از Render تأیید نمی‌کند. برای افزودن نود، ابتدا Xray و inbound متناظر را روی میزبان واقعی آماده کنید.
+
 ## API اعتبارسنجی (سرور)
 
 - `GET /api/health` — وضعیت سرویس، نسخهٔ Xray، وجود باینری و تعداد درخواست‌های در حال اجرا. برای health check و پینگ بیدارباش استفاده می‌شود.
