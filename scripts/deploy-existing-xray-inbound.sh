@@ -18,10 +18,15 @@ UUID="$("$XRAY_BIN" uuid)"; SID="$(openssl rand -hex 8)"
 jq -e '.inbounds and (.inbounds|type=="array")' "$CONFIG" >/dev/null
 jq --arg tag "xray-shield-$PORT" --argjson port "$PORT" --arg priv "$PRIV" --arg sni "$SNI" --arg dest "$DEST" --arg sid "$SID" --arg uuid "$UUID" '.inbounds += [{"tag":$tag,"listen":"0.0.0.0","port":$port,"protocol":"vless","settings":{"clients":[{"id":$uuid,"flow":"xtls-rprx-vision"}],"decryption":"none"},"streamSettings":{"network":"raw","security":"reality","realitySettings":{"show":false,"dest":$dest,"xver":0,"serverNames":[$sni],"privateKey":$priv,"shortIds":[$sid]}}}]' "$CONFIG" > "$TMP/config.json"
 "$XRAY_BIN" run -test -config "$TMP/config.json"
-cp "$CONFIG" "$CONFIG.backup.$(date -u +%Y%m%dT%H%M%SZ)"
+BACKUP="$CONFIG.backup.$(date -u +%Y%m%dT%H%M%SZ)"
+cp "$CONFIG" "$BACKUP"
 install -m 600 "$TMP/config.json" "$CONFIG"
-systemctl restart xray
-systemctl is-active --quiet xray || { echo "ERROR: xray service failed to start; restore the backup"; exit 1; }
+if ! systemctl restart xray || ! systemctl is-active --quiet xray; then
+  echo "ERROR: Xray failed after update; restoring previous config"
+  install -m 600 "$BACKUP" "$CONFIG"
+  systemctl restart xray || true
+  exit 1
+fi
 IP="$(curl -4fsS --max-time 8 https://api.ipify.org || hostname -I | awk '{print $1}')"
 LINK="vless://$UUID@$IP:$PORT?encryption=none&flow=xtls-rprx-vision&security=reality&sni=$SNI&fp=chrome&pbk=$PUB&sid=$SID&type=tcp#xray-shield"
 echo "DEPLOY_OK"
