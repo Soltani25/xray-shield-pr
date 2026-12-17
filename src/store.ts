@@ -1,109 +1,126 @@
 // src/store.ts
 //
-// Zustand store for XRay Shield Pro.
-//
-// Configs come from a single source (src/configs/index.ts). Each config is
-// validated immediately; invalid/unconfigured configs are kept in the list
-// so the UI can show the exact error, but no link, outbound JSON or fake
-// server status is produced for them.
+// Minimal in-memory Zustand store. Configs live only in the current browser
+// tab (no localStorage/IndexedDB/server persistence), so secrets disappear on
+// refresh. Every item is normalized and validated, then a full Xray client
+// config is built and structurally checked before any link/JSON is exposed.
 
 import { create } from 'zustand';
-import { RawConfig, ValidationResult, buildOutbound, validateConfig } from './utils/configValidator';
-import { sourceConfigs } from './configs';
+import {
+  PROTOCOLS,
+  buildXrayConfig,
+  normalizeConfig,
+  validateConfig,
+  type Protocol,
+  type RawConfig,
+} from './utils/configValidator';
+import { demoConfigs, initialConfigs } from './configs';
 
-export type ConfigStatus = 'unconfigured' | 'demo' | 'valid';
-
-export interface ConfigItem extends RawConfig {
+export interface ConfigItem {
   id: string;
+  /** Normalized config (canonical server_port, security, network...). */
+  raw: RawConfig;
   name: string;
-  status: ConfigStatus;
+  protocol: Protocol;
+  demo: boolean;
+  ok: boolean;
   errors: string[];
-  validation: ValidationResult;
-  outboundJson?: Record<string, unknown>;
   link?: string;
+  outboundJson?: Record<string, unknown>;
+  xrayConfig?: Record<string, unknown>;
 }
 
-export interface ServerInfo {
-  name: string;
-  location?: string;
-  status: 'online' | 'offline' | 'maintenance' | 'unconfigured';
-  uptime?: number | null;
-  bandwidth?: string | null;
-  connections?: number | null;
+let idCounter = 0;
+const newId = (): string => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  } catch {
+    // Fall through to counter-based id (never used as a credential).
+  }
+  idCounter += 1;
+  return `cfg-${Date.now()}-${idCounter}`;
+};
+
+export function buildConfigItem(input: RawConfig, opts: { id?: string; demo?: boolean } = {}): ConfigItem {
+  const protocolValid = PROTOCOLS.includes(input.protocol as Protocol);
+  const protocol: Protocol = protocolValid ? (input.protocol as Protocol) : 'vless';
+  const normalized = normalizeConfig({ ...input, protocol });
+  const base: ConfigItem = {
+    id: opts.id ?? (typeof input.id === 'string' && input.id ? input.id : newId()),
+    raw: normalized,
+    name: normalized.name || protocol,
+    protocol,
+    demo: Boolean(opts.demo ?? input.demo),
+    ok: false,
+    errors: [],
+  };
+  if (!protocolValid) {
+    return { ...base, errors: [`Unknown protocol: ${String(input.protocol)}`] };
+  }
+  const validation = validateConfig(normalized);
+  const normalizedCfg = validation.config ?? normalized;
+  if (!validation.ok) {
+    return { ...base, raw: normalizedCfg, name: normalizedCfg.name || base.name, errors: validation.errors };
+  }
+  // buildXrayConfig runs validateXrayConfig on the final full client config
+  // before we expose any output in the UI.
+  const built = buildXrayConfig(normalizedCfg);
+  if (!built.ok || !built.xrayConfig || !built.outbound || !built.link) {
+    return {
+      ...base,
+      raw: normalizedCfg,
+      name: normalizedCfg.name || base.name,
+      errors: built.errors ?? ['ساخت خروجی Xray ناموفق بود.'],
+    };
+  }
+  return {
+    ...base,
+    raw: built.config ?? normalizedCfg,
+    name: (built.config ?? normalizedCfg).name || base.name,
+    ok: true,
+    errors: [],
+    link: built.link,
+    outboundJson: built.outbound,
+    xrayConfig: built.xrayConfig,
+  };
 }
 
 interface AppState {
   configs: ConfigItem[];
-  servers: ServerInfo[];
-  selectedConfig: ConfigItem | null;
-  searchQuery: string;
-  filterProtocol: string;
-  sortBy: string;
-  isAutoUpdate: boolean;
-  lastSync: string;
-  activeConnections: number;
-  setSelectedConfig: (config: ConfigItem | null) => void;
-  setSearchQuery: (query: string) => void;
-  setFilterProtocol: (protocol: string) => void;
-  setSortBy: (sort: string) => void;
-  toggleAutoUpdate: () => void;
-  getFilteredConfigs: () => ConfigItem[];
+  addConfig: (raw: RawConfig, opts?: { id?: string; demo?: boolean }) => ConfigItem;
+  updateConfig: (id: string, raw: RawConfig) => ConfigItem;
+  removeConfig: (id: string) => void;
+  loadDemoConfigs: () => number;
+  clearConfigs: () => void;
 }
 
-const toConfigItem = (raw: RawConfig): ConfigItem => {
-  const validation = validateConfig(raw);
-  const item: ConfigItem = {
-    ...raw,
-    id: raw.id || raw.name || raw.protocol,
-    name: raw.name || raw.protocol,
-    status: validation.ok ? (raw.demo ? 'demo' : 'valid') : 'unconfigured',
-    errors: validation.errors,
-    validation,
-  };
-  if (validation.ok && validation.config) {
-    const built = buildOutbound(validation.config);
-    if (built.ok) {
-      item.outboundJson = built.outbound;
-      item.link = built.link;
-    }
-  }
-  return item;
-};
+const initialItems = initialConfigs.map((raw) => buildConfigItem(raw));
 
 export const useStore = create<AppState>((set, get) => ({
-  configs: sourceConfigs.map(toConfigItem),
-  servers: [],
-  selectedConfig: null,
-  searchQuery: '',
-  filterProtocol: 'all',
-  sortBy: 'name',
-  isAutoUpdate: true,
-  lastSync: new Date().toISOString(),
-  activeConnections: 0,
-  setSelectedConfig: (config) => set({ selectedConfig: config }),
-  setSearchQuery: (query) => set({ searchQuery: query }),
-  setFilterProtocol: (protocol) => set({ filterProtocol: protocol }),
-  setSortBy: (sort) => set({ sortBy: sort }),
-  toggleAutoUpdate: () => set((state) => ({ isAutoUpdate: !state.isAutoUpdate })),
-  getFilteredConfigs: () => {
-    const { configs, searchQuery, filterProtocol, sortBy } = get();
-    let filtered = [...configs];
-
-    if (searchQuery) {
-      filtered = filtered.filter((c) =>
-        c.name.includes(searchQuery) ||
-        c.id.includes(searchQuery) ||
-        (c.server || '').includes(searchQuery) ||
-        (c.uuid || '').includes(searchQuery)
-      );
-    }
-    if (filterProtocol !== 'all') {
-      filtered = filtered.filter((c) => c.protocol === filterProtocol);
-    }
-    if (sortBy === 'name') {
-      filtered.sort((a, b) => a.name.localeCompare(b.name));
-    }
-
-    return filtered;
+  configs: initialItems,
+  addConfig: (raw, opts) => {
+    const item = buildConfigItem(raw, opts);
+    set((state) => ({ configs: [item, ...state.configs] }));
+    return item;
   },
+  updateConfig: (id, raw) => {
+    // Editing a demo example turns it into a normal user config.
+    const item = buildConfigItem(raw, { id, demo: false });
+    set((state) => ({
+      configs: state.configs.map((c) => (c.id === id ? item : c)),
+    }));
+    return item;
+  },
+  removeConfig: (id) => {
+    set((state) => ({ configs: state.configs.filter((c) => c.id !== id) }));
+  },
+  loadDemoConfigs: () => {
+    const existing = new Set(get().configs.map((c) => c.id));
+    const toAdd = demoConfigs
+      .filter((d) => !existing.has(d.id))
+      .map(({ id, ...raw }) => buildConfigItem(raw, { id, demo: true }));
+    if (toAdd.length > 0) set((state) => ({ configs: [...state.configs, ...toAdd] }));
+    return toAdd.length;
+  },
+  clearConfigs: () => set({ configs: [] }),
 }));

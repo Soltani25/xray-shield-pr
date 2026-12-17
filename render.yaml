@@ -1,0 +1,25 @@
+# Render Blueprint for the optional free validation API (Web Service).
+# Free plan notes:
+#   * Spins down after 15 minutes without inbound HTTP traffic; the first
+#     request after that takes ~30-60s to cold start.
+#   * Ephemeral disk: bin/xray is re-downloaded on every deploy/restart.
+#   * Free Web Services count toward the workspace's monthly included
+#     instance hours (see Render docs/pricing; currently 750 h/month).
+#   * Cannot host a public Xray TCP/UDP VPN server; HTTP only.
+services:
+  - type: web
+    name: xray-shield-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run fetch:xray && npm run build:server
+    startCommand: npm run start:server
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: XRAY_VERSION
+        value: 26.11.9
+      - key: CORS_ORIGINS
+        value: https://xray-shield-pr.onrender.com,https://soltani25.github.io

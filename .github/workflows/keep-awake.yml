@@ -1,0 +1,45 @@
+name: Keep backend awake
+
+# Render Free web services spin down after 15 minutes without inbound traffic.
+# A lightweight scheduled request to /api/health keeps the validation API warm.
+#
+# Honest notes:
+#   * GitHub Actions can delay or drop scheduled runs when load is high (especially
+#     at the top of every hour), so this runs every 5 minutes and avoids minute 0.
+#   * Scheduled workflows only run on the default branch, and GitHub disables them
+#     in public repositories after 60 days without repository activity.
+#   * Keeping a Render Free web service awake 24/7 uses ~730-744 of the 750 free
+#     instance hours per workspace per month. Set the repository variable
+#     KEEP_AWAKE=false to skip pings without editing this file.
+#   * No fake audio, WebSocket or browser tricks are used; this is ordinary HTTP
+#     traffic to the health endpoint, within Render's documented free limits.
+
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-backend-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    if: ${{ vars.KEEP_AWAKE != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Ping /api/health
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL || 'https://xray-shield-api.onrender.com' }}
+        run: |
+          set -euo pipefail
+          url="${BACKEND_URL%/}/api/health"
+          echo "Pinging $url"
+          curl --fail --silent --show-error --location \
+            --max-time 90 --retry 1 --retry-delay 10 --retry-all-errors \
+            "$url" | head -c 600
+          echo

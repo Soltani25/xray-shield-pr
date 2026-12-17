@@ -11,26 +11,38 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '22'
-        cache: 'npm'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
 
-    - name: Install dependencies
-      run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-    - name: Type check
-      run: npm run typecheck
+      - name: Type check
+        run: npm run typecheck
 
-    - name: Lint
-      run: npm run lint
+      - name: Lint
+        run: npm run lint
 
-    - name: Test
-      run: npm run test
+      - name: Unit tests
+        run: npm run test
 
-    - name: Build
-      run: npm run build
+      - name: Fetch pinned Xray-core v26.11.9 (checksum verified)
+        run: npm run fetch:xray
+
+      - name: Generate fixtures with the shared config engine
+        run: npm run fixtures:generate
+
+      - name: Verify all fixtures with real `xray run -test`
+        run: node scripts/verify-xray-fixtures.mjs .xray-fixtures bin/xray
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build backend bundle
+        run: npm run build:server
