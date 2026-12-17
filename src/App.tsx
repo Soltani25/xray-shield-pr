@@ -29,6 +29,7 @@ import ConfigCard from './components/ConfigCard';
 import ConfigDetails from './components/ConfigDetails';
 import ConfigFormModal from './components/ConfigFormModal';
 import ImportModal from './components/ImportModal';
+import RepositoryFinder from './components/RepositoryFinder';
 
 type FormState =
   | { mode: 'add' }
@@ -448,6 +449,9 @@ export default function App() {
             </div>
           )}
         </section>
+
+        {/* Public GitHub repository discovery */}
+        <RepositoryFinder />
 
         {/* Honest feature / limits */}
         <section className="space-y-4">
