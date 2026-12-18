@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: '/xray-shield-pr/',
+  base: '/',
   server: {
     host: '0.0.0.0',
     port: 3000,
