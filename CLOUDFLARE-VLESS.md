@@ -1,84 +1,62 @@
-# XRay Shield روی یک Cloudflare Worker
+# XRay Shield: static website and isolated VLESS tunnel
 
-این پروژه با یک **Cloudflare Worker واحد** هم رابط وب Vite/React را از فایل‌های استاتیک ارائه می‌کند و هم مسیر VLESS over WebSocket را اجرا می‌کند. VPS یا Xray-core سمت سرور لازم نیست.
+This repository deploys two separate Cloudflare Workers so a TCP-socket runtime issue cannot take down the static website.
 
-> محدودیت مهم: پیاده‌سازی فعلی فقط VLESS روی WebSocket با خروجی TCP است. UDP، QUIC و تمام قابلیت‌های Xray-core را ارائه نمی‌کند. محدودیت‌های منابع، سیاست استفاده و محدودیت‌های شبکه Cloudflare همچنان اعمال می‌شوند؛ پایداری و کیفیت اتصال باید روی حساب واقعی آزمایش شود.
+## Services
 
-## معماری
+- **Website:** `https://xray-shield-pr.danisadryiran.workers.dev` — static Vite/React assets only. It does not execute custom Worker code.
+- **Tunnel:** `https://xray-shield-tunnel.danisadryiran.workers.dev` — dedicated Worker that handles VLESS over WebSocket and TCP egress.
 
-- `worker/index.js`: ورودی Module Worker؛ درخواست‌های `/tunnel/*` را به هندلر VLESS می‌فرستد و بقیه درخواست‌ها را به Static Assets تحویل می‌دهد.
-- `functions/tunnel/[[path]].js`: احراز هویت UUID، پذیرش WebSocket و پل TCP.
-- `functions/_shared/vless.js`: اعتبارسنجی UUID و تجزیه هدر VLESS.
-- `wrangler.jsonc`: تنظیمات Worker، اتصال پوشه `dist` و اجرای Worker فقط برای مسیر `/tunnel/*`.
+The split is intentional: the frontend is delivered by Cloudflare's static asset network, while the tunnel Worker is isolated and can be monitored independently.
 
-درخواست‌های معمول سایت مستقیماً از Cloudflare Static Assets پاسخ می‌گیرند. مسیر تونل با گزینه `run_worker_first` ابتدا وارد کد Worker می‌شود؛ بنابراین دیگر نیازی به Cloudflare Pages Functions نیست.
+## Deploy
 
-## تنظیمات Build و Deploy
+The GitHub Actions workflow `.github/workflows/cloudflare-deploy.yml` builds the frontend and deploys both configurations:
 
-در تنظیمات Build پروژه متصل به GitHub:
+- `wrangler.jsonc` — static website, no Worker entrypoint.
+- `wrangler.tunnel.jsonc` — tunnel Worker entrypoint at `worker/tunnel.js`.
 
-| گزینه | مقدار |
-|---|---|
-| Root directory | `/` |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler deploy` |
-| Worker name | `xray-shield-pr` |
+Required GitHub Actions secrets for deployment:
 
-فایل `wrangler.jsonc` در ریشه مخزن باید حفظ شود. دیگر اجازه نده تنظیم خودکار Wrangler یک پیکربندی موقت جایگزین این فایل شود.
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
 
-## افزودن Secretها
+## Configure VLESS secrets
 
-در Cloudflare Dashboard:
+The tunnel will return 404 until both secrets are configured. Add these as repository Actions secrets (Settings → Secrets and variables → Actions):
 
-1. وارد **Workers & Pages** شو و Worker با نام `xray-shield-pr` را باز کن.
-2. به **Settings → Variables and Secrets** برو.
-3. در بخش Production دو متغیر از نوع **Secret / Encrypt** بساز:
-   - `VLESS_UUID`: یک UUID نسخه 4 تصادفی و خصوصی.
-   - `VLESS_WS_PATH`: یک مسیر طولانی و تصادفی که با `/tunnel/` شروع شود؛ نمونه ساختاری: `/tunnel/REPLACE-WITH-LONG-RANDOM-SECRET`.
-4. تغییرات را ذخیره کن و آخرین نسخه Worker را دوباره Deploy کن تا تنظیمات اعمال شوند.
+- `VLESS_UUID`: a private RFC 4122 UUID (UUID v4 recommended).
+- `VLESS_WS_PATH`: a long random path beginning with `/tunnel/`, at least 24 characters, using URL-safe characters only.
 
-مقادیر واقعی را در GitHub، کد frontend، فایل‌های عمومی یا پیام عمومی قرار نده. اگر این Secretها قبلاً جایی منتشر شده‌اند، آن‌ها را عوض کن.
+The workflow uploads these secrets to the **tunnel Worker** after deploying it. Do not put either value in source code, frontend variables, public files, or chat messages. If a value was exposed, rotate it.
 
-## تنظیم کلاینت VLESS
+## VLESS client settings
 
-پس از Deploy، دامنه Worker را استفاده کن؛ برای نمونه:
+Use the tunnel hostname, not the website hostname:
 
-`xray-shield-pr.danisadryiran.workers.dev`
-
-| فیلد | مقدار |
+| Field | Value |
 |---|---|
 | Protocol | VLESS |
-| Address / Server | دامنه Worker بدون `https://` |
+| Address | `xray-shield-tunnel.danisadryiran.workers.dev` |
 | Port | `443` |
-| UUID | مقدار Secret با نام `VLESS_UUID` |
+| UUID | Exact `VLESS_UUID` secret |
 | Encryption | `none` |
 | Network | WebSocket (WS) |
 | Security | TLS |
-| SNI | دامنه Worker |
-| Host | دامنه Worker |
-| WS Path | مقدار دقیق Secret با نام `VLESS_WS_PATH` |
+| SNI | `xray-shield-tunnel.danisadryiran.workers.dev` |
+| Host | `xray-shield-tunnel.danisadryiran.workers.dev` |
+| WS Path | Exact `VLESS_WS_PATH` secret |
 
-لینک VLESS را در کلاینتی مانند V2RayNG وارد کن. مسیر باید دقیقاً با Secret یکی باشد.
+## Scope and limitations
 
-## آزمون و عیب‌یابی
+- TCP over VLESS/WebSocket only; UDP and QUIC are not implemented.
+- This is not a full Xray-core server and does not support arbitrary Xray inbound protocols.
+- Cloudflare egress restrictions, account limits, and service terms apply. Test actual connectivity and stability on the target account.
+- A successful WebSocket handshake alone does not prove that TCP data is flowing.
 
-- صفحه اصلی دامنه باید رابط XRay Shield را نمایش دهد.
-- فایل‌های جاوااسکریپت و CSS باید از مسیرهای `/assets/...` با پاسخ موفق بارگذاری شوند.
-- درخواست HTTP معمولی به مسیر تونل یا مسیر محرمانه اشتباه باید `404` بگیرد.
-- مسیر صحیح فقط در درخواست WebSocket Upgrade پذیرفته می‌شود.
-- پاسخ `101 Switching Protocols` به‌تنهایی عبور داده را ثابت نمی‌کند؛ اتصال TCP واقعی را از داخل کلاینت آزمایش کن.
+## Smoke tests
 
-اگر سایت باز می‌شود ولی تونل کار نمی‌کند، وجود هر دو Secret در محیط Production و یکسان بودن مسیر و UUID را بررسی کن. اگر WebSocket برقرار می‌شود اما داده عبور نمی‌کند، مقصد/پورت TCP، محدودیت خروجی و سقف منابع Cloudflare را بررسی کن.
+Every deployment checks:
 
-## محدودیت‌ها
-
-- TCP فقط؛ UDP و QUIC پشتیبانی نمی‌شوند.
-- این Worker سرور کامل Xray-core نیست و inboundهای Reality یا سایر transportها را اجرا نمی‌کند.
-- برای مصرف سنگین، اتصال‌های تضمین‌شده یا uptime قراردادی، این معماری جایگزین VPS اختصاصی نیست.
-- از این سرویس فقط مطابق قوانین و شرایط استفاده Cloudflare و قوانین محل استفاده کن.
-
-منابع رسمی:
-- https://developers.cloudflare.com/workers/static-assets/binding/
-- https://developers.cloudflare.com/workers/static-assets/
-- https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/
-- https://developers.cloudflare.com/workers/examples/websockets/
+1. The website root returns HTTP 200 and HTML.
+2. The tunnel Worker responds to an invalid test path with HTTP 404. This proves that the tunnel Worker runtime started and handled the request; it does not prove a full VLESS connection.
