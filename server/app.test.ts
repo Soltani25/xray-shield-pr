@@ -47,6 +47,9 @@ describe('GET /api/health', () => {
     const json = await res.json();
     expect(json).toMatchObject({ ok: true, service: 'xray-shield-api', xrayVersion: '26.11.9' });
     expect(JSON.stringify(json)).not.toContain('secret');
+    const root = await fetch(base);
+    expect(root.status).toBe(200);
+    expect(await root.json()).toMatchObject({ ok: true, service: 'xray-shield-api' });
   });
 
   it('rejects unsupported methods and unknown routes', async () => {
