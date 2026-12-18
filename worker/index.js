@@ -1,5 +1,3 @@
-import { onRequest as handleVlessRequest } from "../functions/tunnel/[[path]].js";
-
 const NO_STORE_HEADERS = {
   "cache-control": "no-store",
   "content-type": "text/plain; charset=utf-8",
@@ -30,6 +28,9 @@ export default {
 
       if (pathname.startsWith("/tunnel/")) {
         try {
+          // Load the TCP-socket tunnel module only for tunnel requests. This keeps
+          // the static-site request path independent from the socket runtime module.
+          const { onRequest: handleVlessRequest } = await import("../functions/tunnel/[[path]].js");
           const response = await handleVlessRequest({ request, env, ctx });
           if (!(response instanceof Response)) {
             throw new TypeError("VLESS handler did not return a Response");
