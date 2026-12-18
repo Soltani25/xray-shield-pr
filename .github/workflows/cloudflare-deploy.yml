@@ -96,7 +96,8 @@ jobs:
       - name: Smoke test website and tunnel runtime
         shell: bash
         run: |
-          site="https://xray-shield-pr.danisadryiran.workers.dev/"
+          site_root="https://xray-shield-pr.danisadryiran.workers.dev"
+          site="$site_root/"
           tunnel="https://xray-shield-tunnel.danisadryiran.workers.dev/tunnel/__runtime_check__"
           site_ok=false
           for attempt in {1..8}; do
@@ -126,7 +127,7 @@ jobs:
           writeFileSync("/tmp/deployed-assets.txt", [...new Set(assets)].join("\n"));
           NODE
           while IFS= read -r asset; do
-            curl -fsS --max-time 20 "\${site%/}\${asset}" -o /dev/null
+            curl -fsS --max-time 20 "$site_root$asset" -o /dev/null
             echo "Asset check passed: $asset"
           done < /tmp/deployed-assets.txt
 
