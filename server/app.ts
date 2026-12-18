@@ -183,7 +183,10 @@ export function createApp(options: AppOptions = {}) {
       return;
     }
 
-    if (pathname === '/api/health') {
+    // Expose the same lightweight liveness response at both the API path
+    // and the service root. The root route makes Render's default URL useful
+    // for uptime checks while /api/health remains the canonical health path.
+    if (pathname === '/api/health' || pathname === '/') {
       if (method !== 'GET') {
         sendJson(res, 405, { ok: false, errors: ['Method not allowed'] }, { Allow: 'GET, OPTIONS' });
         return;
