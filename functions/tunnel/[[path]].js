@@ -19,8 +19,13 @@ export async function onRequest({ request, env }) {
   }
 
   const uuid = normalizeUuid(env.VLESS_UUID);
-  const wsPath = normalizePath(env.VLESS_WS_PATH);
-  if (!uuid || !wsPath || url.pathname !== wsPath) return notFound();
+  // Allow multiple comma- or newline-separated WebSocket paths in one secret.
+  const wsPaths = String(env.VLESS_WS_PATH || "")
+    .split(/[\r\n,]+/)
+    .map((path) => normalizePath(path))
+    .filter(Boolean)
+    .slice(0, 20);
+  if (!uuid || wsPaths.length === 0 || !wsPaths.includes(url.pathname)) return notFound();
 
   const pair = new WebSocketPair();
   const client = pair[0];
