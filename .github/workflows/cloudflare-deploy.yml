@@ -115,6 +115,21 @@ jobs:
             exit 1
           fi
 
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const html = readFileSync("/tmp/site.html", "utf8");
+          const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+            .map((match) => match[1])
+            .filter((path) => path.startsWith("/assets/"));
+          if (!assets.some((path) => path.endsWith(".js"))) throw new Error("Deployed HTML has no JS asset reference");
+          if (!assets.some((path) => path.endsWith(".css"))) throw new Error("Deployed HTML has no CSS asset reference");
+          writeFileSync("/tmp/deployed-assets.txt", [...new Set(assets)].join("\n"));
+          NODE
+          while IFS= read -r asset; do
+            curl -fsS --max-time 20 "\${site%/}\${asset}" -o /dev/null
+            echo "Asset check passed: $asset"
+          done < /tmp/deployed-assets.txt
+
           tunnel_status="$(curl -sS --max-time 20 -o /tmp/tunnel-check.txt -w '%{http_code}' "$tunnel" || true)"
           if [[ "$tunnel_status" != "404" ]]; then
             echo "::error::Tunnel Worker runtime check expected HTTP 404 for an invalid path; got $tunnel_status."
