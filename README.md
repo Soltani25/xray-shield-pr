@@ -128,7 +128,7 @@ $env:XRAY_BIN = "C:\path\to\xray.exe"; npm test
 
 ## API اعتبارسنجی (سرور)
 
-- `GET /api/health` — وضعیت سرویس، نسخهٔ Xray، وجود باینری و تعداد درخواست‌های در حال اجرا. برای health check و پینگ بیدارباش استفاده می‌شود.
+- `GET /api/health` و `GET /` — هر دو پاسخ سلامت سبک و بدون secret می‌دهند؛ مسیر اول canonical است و مسیر ریشه برای مانیتورینگ سادهٔ Render هم فعال است.
 - `POST /api/validate` — بدنه: `{ "config": <RawConfig> }`.
   1. همان موتور اعتبارسنجی مرورگر در سرور اجرا می‌شود؛ اگر نامعتبر بود: `200` با `{ ok: false, stage: "engine", errors: [...] }`.
   2. اگر معتبر بود، کانفیگ کامل ساخته می‌شود و `xray run -test` واقعی روی آن اجرا می‌شود؛ نتیجه: `{ ok, stage: "xray-test", xrayVersion, durationMs, output, errors, note }`.
