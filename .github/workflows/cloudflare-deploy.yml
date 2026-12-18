@@ -44,19 +44,19 @@ jobs:
           import { readFileSync, existsSync } from "node:fs";
           import { resolve } from "node:path";
           const html = readFileSync("dist/index.html", "utf8");
-          if (!/<html[\\s>]/i.test(html)) throw new Error("dist/index.html is not a valid HTML document");
+          if (!/<html[\s>]/i.test(html)) throw new Error("dist/index.html is not a valid HTML document");
           const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-          const assets = refs.filter((ref) => /(?:^|\\/)assets\\//.test(ref));
-          if (!assets.some((ref) => /\\.js(?:[?#]|$)/i.test(ref))) throw new Error("No built JavaScript asset is referenced by index.html");
-          if (!assets.some((ref) => /\\.css(?:[?#]|$)/i.test(ref))) throw new Error("No built CSS asset is referenced by index.html");
+          const assets = refs.filter((ref) => /(?:^|\/)assets\//.test(ref));
+          if (!assets.some((ref) => /\.js(?:[?#]|$)/i.test(ref))) throw new Error("No built JavaScript asset is referenced by index.html");
+          if (!assets.some((ref) => /\.css(?:[?#]|$)/i.test(ref))) throw new Error("No built CSS asset is referenced by index.html");
           for (const ref of assets) {
-            const clean = ref.split(/[?#]/, 1)[0].replace(/^\\//, "");
+            const clean = ref.split(/[?#]/, 1)[0].replace(/^\//, "");
             if (!existsSync(resolve("dist", clean))) throw new Error("Missing built asset: " + clean);
           }
           console.log("Verified dist/index.html and", assets.length, "referenced asset files.");
           NODE
           echo "Build output:"
-          find dist -maxdepth 2 -type f -printf '%p (%s bytes)\\n' | sort
+          find dist -maxdepth 2 -type f -printf '%p (%s bytes)\n' | sort
 
       - name: Deploy Worker
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
