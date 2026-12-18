@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and deploy Worker
+    name: Build and deploy Cloudflare services
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       VLESS_UUID: ${{ secrets.VLESS_UUID }}
       VLESS_WS_PATH: ${{ secrets.VLESS_WS_PATH }}
@@ -55,16 +55,20 @@ jobs:
           }
           console.log("Verified dist/index.html and", assets.length, "referenced asset files.");
           NODE
-          echo "Build output:"
-          find dist -maxdepth 2 -type f -printf '%p (%s bytes)\n' | sort
 
-      - name: Deploy Worker
+      - name: Deploy static website
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Set VLESS Worker secrets when configured
+      - name: Deploy isolated VLESS tunnel Worker
+        run: npx --yes wrangler@4 deploy --config wrangler.tunnel.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Set VLESS tunnel secrets when configured
         if: ${{ env.VLESS_UUID != '' && env.VLESS_WS_PATH != '' }}
         shell: bash
         env:
@@ -73,35 +77,48 @@ jobs:
           VLESS_UUID: ${{ secrets.VLESS_UUID }}
           VLESS_WS_PATH: ${{ secrets.VLESS_WS_PATH }}
         run: |
-          if [[ ! "$VLESS_UUID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
-            echo "::error::VLESS_UUID is not a valid UUID. Configure the GitHub Actions secret VLESS_UUID."
+          if [[ ! "$VLESS_UUID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::VLESS_UUID is not a valid RFC 4122 UUID. Configure the GitHub Actions secret VLESS_UUID."
             exit 1
           fi
           if [[ "$VLESS_WS_PATH" != /tunnel/* || ${#VLESS_WS_PATH} -lt 24 || "$VLESS_WS_PATH" == *..* || ! "$VLESS_WS_PATH" =~ ^/tunnel/[A-Za-z0-9._~-]+$ ]]; then
             echo "::error::VLESS_WS_PATH must start with /tunnel/, contain only URL-safe characters, and be at least 24 characters long."
             exit 1
           fi
-          printf '%s' "$VLESS_UUID" | npx --yes wrangler@4 secret put VLESS_UUID --config wrangler.jsonc
-          printf '%s' "$VLESS_WS_PATH" | npx --yes wrangler@4 secret put VLESS_WS_PATH --config wrangler.jsonc
+          printf '%s' "$VLESS_UUID" | npx --yes wrangler@4 secret put VLESS_UUID --config wrangler.tunnel.jsonc
+          printf '%s' "$VLESS_WS_PATH" | npx --yes wrangler@4 secret put VLESS_WS_PATH --config wrangler.tunnel.jsonc
 
       - name: Report missing VLESS secrets
         if: ${{ env.VLESS_UUID == '' || env.VLESS_WS_PATH == '' }}
         run: |
-          echo "::warning::VLESS secrets were not uploaded. Add repository Actions secrets VLESS_UUID and VLESS_WS_PATH to enable the tunnel endpoint."
+          echo "::warning::Tunnel Worker deployed, but VLESS_UUID and/or VLESS_WS_PATH are not configured. Add both as repository Actions secrets to activate VLESS."
 
-      - name: Smoke test deployed homepage
+      - name: Smoke test website and tunnel runtime
         shell: bash
         run: |
-          url="https://xray-shield-pr.danisadryiran.workers.dev/"
+          site="https://xray-shield-pr.danisadryiran.workers.dev/"
+          tunnel="https://xray-shield-tunnel.danisadryiran.workers.dev/tunnel/__runtime_check__"
+          site_ok=false
           for attempt in {1..8}; do
-            status="$(curl -sS --max-time 20 -o /tmp/worker-home.html -w '%{http_code}' "$url" || true)"
-            if [[ "$status" == "200" ]] && grep -Eiq '<!doctype html|<html' /tmp/worker-home.html; then
-              echo "Homepage smoke test passed (HTTP 200, HTML document returned)."
-              exit 0
+            status="$(curl -sS --max-time 20 -o /tmp/site.html -w '%{http_code}' "$site" || true)"
+            if [[ "$status" == "200" ]] && grep -Eiq '<!doctype html|<html' /tmp/site.html; then
+              site_ok=true
+              echo "Website smoke test passed (HTTP 200, HTML returned)."
+              break
             fi
-            echo "Homepage not ready or unhealthy (attempt $attempt, HTTP $status); retrying..."
+            echo "Website not ready (attempt $attempt, HTTP $status); retrying..."
             sleep 5
           done
-          echo "::error::Homepage smoke test failed. Last HTTP status: $status"
-          if [[ -f /tmp/worker-home.html ]]; then head -c 1000 /tmp/worker-home.html; fi
-          exit 1
+          if [[ "$site_ok" != true ]]; then
+            echo "::error::Website smoke test failed."
+            if [[ -f /tmp/site.html ]]; then head -c 1000 /tmp/site.html; fi
+            exit 1
+          fi
+
+          tunnel_status="$(curl -sS --max-time 20 -o /tmp/tunnel-check.txt -w '%{http_code}' "$tunnel" || true)"
+          if [[ "$tunnel_status" != "404" ]]; then
+            echo "::error::Tunnel Worker runtime check expected HTTP 404 for an invalid path; got $tunnel_status."
+            if [[ -f /tmp/tunnel-check.txt ]]; then head -c 1000 /tmp/tunnel-check.txt; fi
+            exit 1
+          fi
+          echo "Tunnel Worker runtime smoke test passed (HTTP 404 for an invalid route)."
