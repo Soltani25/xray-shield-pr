@@ -1,69 +1,84 @@
-# اجرای VLESS روی همان Cloudflare Pages پروژه
+# XRay Shield روی یک Cloudflare Worker
 
-این افزونه یک **VLESS over WebSocket با خروجی TCP** را به‌صورت Pages Function اضافه می‌کند؛ VPS و Xray-core سمت سرور لازم ندارد. تابع از API رسمی `cloudflare:sockets` برای اتصال TCP خروجی استفاده می‌کند.
+این پروژه با یک **Cloudflare Worker واحد** هم رابط وب Vite/React را از فایل‌های استاتیک ارائه می‌کند و هم مسیر VLESS over WebSocket را اجرا می‌کند. VPS یا Xray-core سمت سرور لازم نیست.
 
-> این پیاده‌سازی فقط TCP است. UDP، QUIC و قابلیت‌های کامل یک VPS/Xray server را ارائه نمی‌کند. محدودیت‌های پلن Cloudflare و شرایط استفاده Cloudflare همچنان اعمال می‌شوند. پایداری اتصال‌های طولانی و کیفیت خروجی باید روی حساب و شبکه واقعی آزمایش شود.
+> محدودیت مهم: پیاده‌سازی فعلی فقط VLESS روی WebSocket با خروجی TCP است. UDP، QUIC و تمام قابلیت‌های Xray-core را ارائه نمی‌کند. محدودیت‌های منابع، سیاست استفاده و محدودیت‌های شبکه Cloudflare همچنان اعمال می‌شوند؛ پایداری و کیفیت اتصال باید روی حساب واقعی آزمایش شود.
 
-## فایل‌ها
+## معماری
 
-- `functions/tunnel/[[path]].js`: مسیر WebSocket مخفی و تونل VLESS
-- `functions/_shared/vless.js`: اعتبارسنجی UUID و تجزیه هدر VLESS
+- `worker/index.js`: ورودی Module Worker؛ درخواست‌های `/tunnel/*` را به هندلر VLESS می‌فرستد و بقیه درخواست‌ها را به Static Assets تحویل می‌دهد.
+- `functions/tunnel/[[path]].js`: احراز هویت UUID، پذیرش WebSocket و پل TCP.
+- `functions/_shared/vless.js`: اعتبارسنجی UUID و تجزیه هدر VLESS.
+- `wrangler.jsonc`: تنظیمات Worker، اتصال پوشه `dist` و اجرای Worker فقط برای مسیر `/tunnel/*`.
 
-## پیش‌نیاز مهم
+درخواست‌های معمول سایت مستقیماً از Cloudflare Static Assets پاسخ می‌گیرند. مسیر تونل با گزینه `run_worker_first` ابتدا وارد کد Worker می‌شود؛ بنابراین دیگر نیازی به Cloudflare Pages Functions نیست.
 
-پروژه Cloudflare باید **Pages متصل به همین مخزن GitHub** باشد و از build command فعلی پروژه و پوشه خروجی `dist` استفاده کند. پوشه `functions/` باید در ریشه مخزن بماند، نه داخل `dist/`. اگر سایت فقط با GitHub Pages یا Render منتشر می‌شود، این تابع آنجا اجرا نمی‌شود.
+## تنظیمات Build و Deploy
 
-## تنظیم Secretها در Cloudflare
+در تنظیمات Build پروژه متصل به GitHub:
 
-1. وارد Cloudflare Dashboard شو و از **Workers & Pages** همان Pages project متصل به این مخزن را باز کن.
+| گزینه | مقدار |
+|---|---|
+| Root directory | `/` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Worker name | `xray-shield-pr` |
+
+فایل `wrangler.jsonc` در ریشه مخزن باید حفظ شود. دیگر اجازه نده تنظیم خودکار Wrangler یک پیکربندی موقت جایگزین این فایل شود.
+
+## افزودن Secretها
+
+در Cloudflare Dashboard:
+
+1. وارد **Workers & Pages** شو و Worker با نام `xray-shield-pr` را باز کن.
 2. به **Settings → Variables and Secrets** برو.
-3. در بخش Production دو مقدار از نوع **Encrypt / Secret** اضافه کن:
-   - `VLESS_UUID`: یک UUID نسخه 4 شخصی و تصادفی.
-   - `VLESS_WS_PATH`: یک مسیر تصادفی طولانی که با `/tunnel/` شروع شود؛ برای مثال `/tunnel/REPLACE-WITH-A-LONG-RANDOM-SECRET`.
-4. همین دو مقدار را برای Preview هم فقط اگر قصد آزمایش Preview داری تنظیم کن.
-5. Save کن و سپس از **Deployments** آخرین Production deployment را دوباره Deploy کن.
+3. در بخش Production دو متغیر از نوع **Secret / Encrypt** بساز:
+   - `VLESS_UUID`: یک UUID نسخه 4 تصادفی و خصوصی.
+   - `VLESS_WS_PATH`: یک مسیر طولانی و تصادفی که با `/tunnel/` شروع شود؛ نمونه ساختاری: `/tunnel/REPLACE-WITH-LONG-RANDOM-SECRET`.
+4. تغییرات را ذخیره کن و آخرین نسخه Worker را دوباره Deploy کن تا تنظیمات اعمال شوند.
 
-این دو مقدار عمداً در GitHub، کد Worker یا متغیرهای عمومی frontend قرار نمی‌گیرند. UUID و مسیر واقعی را در مخزن عمومی یا پیام عمومی منتشر نکن.
+مقادیر واقعی را در GitHub، کد frontend، فایل‌های عمومی یا پیام عمومی قرار نده. اگر این Secretها قبلاً جایی منتشر شده‌اند، آن‌ها را عوض کن.
 
-## ساخت لینک سازگار با V2RayNG
+## تنظیم کلاینت VLESS
 
-پس از Deploy موفق، آدرس Pages پروژه را بردار؛ مثلاً `your-project.pages.dev`. در Xray Shield یک کانفیگ جدید با این مقادیر بساز:
+پس از Deploy، دامنه Worker را استفاده کن؛ برای نمونه:
+
+`xray-shield-pr.danisadryiran.workers.dev`
 
 | فیلد | مقدار |
 |---|---|
 | Protocol | VLESS |
-| Server | دامنه Pages خودت، بدون `https://` |
+| Address / Server | دامنه Worker بدون `https://` |
 | Port | `443` |
-| UUID | همان Secret مقدار `VLESS_UUID` |
+| UUID | مقدار Secret با نام `VLESS_UUID` |
 | Encryption | `none` |
-| Network | WebSocket |
+| Network | WebSocket (WS) |
 | Security | TLS |
-| SNI | دامنه Pages خودت |
-| Host | دامنه Pages خودت |
-| WS Path | همان Secret مقدار `VLESS_WS_PATH` |
+| SNI | دامنه Worker |
+| Host | دامنه Worker |
+| WS Path | مقدار دقیق Secret با نام `VLESS_WS_PATH` |
 
-سپس از Xray Shield لینک VLESS/QR را خروجی بگیر و در V2RayNG وارد کن. مسیر باید دقیقاً با Secret یکی باشد.
+لینک VLESS را در کلاینتی مانند V2RayNG وارد کن. مسیر باید دقیقاً با Secret یکی باشد.
 
-## آزمون اولیه
+## آزمون و عیب‌یابی
 
-- درخواست عادی به ریشه دامنه باید پاسخ `404` بدهد.
-- مسیر اشتباه باید `404` بدهد.
-- مسیر صحیح فقط در WebSocket Upgrade وارد تونل می‌شود.
-- پس از واردکردن لینک در V2RayNG، ابتدا یک مقصد TCP ساده و مجاز را آزمایش کن.
+- صفحه اصلی دامنه باید رابط XRay Shield را نمایش دهد.
+- فایل‌های جاوااسکریپت و CSS باید از مسیرهای `/assets/...` با پاسخ موفق بارگذاری شوند.
+- درخواست HTTP معمولی به مسیر تونل یا مسیر محرمانه اشتباه باید `404` بگیرد.
+- مسیر صحیح فقط در درخواست WebSocket Upgrade پذیرفته می‌شود.
+- پاسخ `101 Switching Protocols` به‌تنهایی عبور داده را ثابت نمی‌کند؛ اتصال TCP واقعی را از داخل کلاینت آزمایش کن.
 
-پاسخ `101 Switching Protocols` به‌تنهایی اثبات نمی‌کند که خروجی TCP تا مقصد برقرار شده است؛ اتصال واقعی را از داخل کلاینت آزمایش کن.
+اگر سایت باز می‌شود ولی تونل کار نمی‌کند، وجود هر دو Secret در محیط Production و یکسان بودن مسیر و UUID را بررسی کن. اگر WebSocket برقرار می‌شود اما داده عبور نمی‌کند، مقصد/پورت TCP، محدودیت خروجی و سقف منابع Cloudflare را بررسی کن.
 
-## محدودیت‌ها و عیب‌یابی
+## محدودیت‌ها
 
-- این تونل VLESS TCP است؛ UDP و DNS مبتنی بر UDP را پشتیبانی نمی‌کند.
-- این سرویس Xray-core کامل نیست و نمی‌تواند Reality، inboundهای دیگر یا تمام قابلیت‌های Xray را اجرا کند.
-- Workers/Pages محدودیت منابع، تعداد درخواست و اتصال‌های هم‌زمان دارد؛ برای استفاده سنگین یا تضمین uptime، VPS جایگزین‌پذیر نیست.
-- اگر خطای 404 می‌بینی، مطمئن شو Pages deployment از شاخه حاوی پوشه `functions/` ساخته شده و مسیر/UUID در Secrets محیط Production دقیقاً تنظیم شده‌اند.
-- اگر WebSocket برقرار می‌شود اما داده عبور نمی‌کند، محدودیت اتصال خروجی، مقصد/پورت یا سقف منابع Cloudflare را بررسی کن.
-- هرگز UUID یا مسیر محرمانه را در issue، log عمومی یا اسکرین‌شات منتشر نکن.
+- TCP فقط؛ UDP و QUIC پشتیبانی نمی‌شوند.
+- این Worker سرور کامل Xray-core نیست و inboundهای Reality یا سایر transportها را اجرا نمی‌کند.
+- برای مصرف سنگین، اتصال‌های تضمین‌شده یا uptime قراردادی، این معماری جایگزین VPS اختصاصی نیست.
+- از این سرویس فقط مطابق قوانین و شرایط استفاده Cloudflare و قوانین محل استفاده کن.
 
 منابع رسمی:
-- https://developers.cloudflare.com/pages/functions/routing/
-- https://developers.cloudflare.com/pages/functions/bindings/
+- https://developers.cloudflare.com/workers/static-assets/binding/
+- https://developers.cloudflare.com/workers/static-assets/
 - https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/
 - https://developers.cloudflare.com/workers/examples/websockets/
