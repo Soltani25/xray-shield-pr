@@ -149,7 +149,7 @@ $env:XRAY_BIN = "C:\path\to\xray.exe"; npm test
 
 ### API (Web Service)
 
-فایل `render.yaml` یک Blueprint آماده است:
+فایل `render.yaml` یک Blueprint آماده است. پس از انتشار نسخهٔ فعلی، هر دو مسیر `GET /api/health` و `GET /` باید JSON سلامت سرویس را برگردانند؛ اگر هر دو 404 باشند، سرویس Render هنوز نسخهٔ Backend این مخزن را اجرا نمی‌کند یا تنظیمات سرویس به مخزن/شاخهٔ دیگری اشاره دارد:
 
 - `type: web`، `runtime: node`، `plan: free`، `region: singapore`
 - `buildCommand`: `npm ci && npm run fetch:xray && npm run build:server`
