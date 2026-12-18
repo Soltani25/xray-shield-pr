@@ -205,3 +205,13 @@ Render بعد از **۱۵ دقیقه بدون ترافیک ورودی** سروی
 
 - مخزن: [Soltani25/xray-shield-pr](https://github.com/Soltani25/xray-shield-pr)
 - گزارش تعمیر اولیه: [`REPORT.md`](./REPORT.md)
+
+
+## استقرار Cloudflare
+
+برای جلوگیری از اختلال Worker در دسترس بودن سایت، فرانت‌اند و تونل VLESS به‌صورت دو سرویس مستقل منتشر می‌شوند:
+
+- سایت استاتیک: `https://xray-shield-pr.danisadryiran.workers.dev`
+- Worker تونل: `https://xray-shield-tunnel.danisadryiran.workers.dev`
+
+تنظیمات و راهنمای Secretهای VLESS در فایل [CLOUDFLARE-VLESS.md](./CLOUDFLARE-VLESS.md) قرار دارد. تونل تا زمان تعریف Secretهای `VLESS_UUID` و `VLESS_WS_PATH` فعال نمی‌شود.
