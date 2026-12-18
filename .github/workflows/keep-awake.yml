@@ -39,9 +39,9 @@ jobs:
           trap 'rm -f "$body"' EXIT
 
           echo "Pinging Render service (hostname only): ${BACKEND_URL#*://}"
-          for attempt in {1..8}; do
+          for attempt in {1..5}; do
             status="$(curl --silent --show-error --location \
-              --connect-timeout 15 --max-time 45 \
+              --connect-timeout 5 --max-time 12 \
               --output "$body" --write-out '%{http_code}' "$base/" || true)"
 
             if [[ "$status" =~ ^[1-4][0-9][0-9]$ ]]; then
@@ -49,8 +49,8 @@ jobs:
               exit 0
             fi
 
-            echo "Render ping attempt $attempt/8 returned HTTP ${status:-no-response}."
-            if [[ "$attempt" -lt 8 ]]; then sleep 15; fi
+            echo "Render ping attempt $attempt/5 returned HTTP ${status:-no-response}."
+            if [[ "$attempt" -lt 5 ]]; then sleep 10; fi
           done
 
           echo "Render did not return an HTTP response after 8 attempts."
@@ -67,9 +67,9 @@ jobs:
           body="$(mktemp)"
           trap 'rm -f "$body"' EXIT
 
-          for attempt in {1..8}; do
+          for attempt in {1..5}; do
             status="$(curl --silent --show-error --location \
-              --connect-timeout 15 --max-time 45 \
+              --connect-timeout 5 --max-time 12 \
               --output "$body" --write-out '%{http_code}' "$url" || true)"
 
             if [[ "$status" == "200" ]] && jq -e \
@@ -79,8 +79,8 @@ jobs:
               exit 0
             fi
 
-            echo "API health attempt $attempt/8 returned HTTP ${status:-no-response}."
-            if [[ "$attempt" -lt 8 ]]; then sleep 15; fi
+            echo "API health attempt $attempt/5 returned HTTP ${status:-no-response}."
+            if [[ "$attempt" -lt 5 ]]; then sleep 10; fi
           done
 
           echo "::warning::Render responded to the keep-awake ping, but its API health endpoint did not return the expected JSON."
