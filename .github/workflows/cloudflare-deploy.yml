@@ -18,6 +18,9 @@ jobs:
     name: Build and deploy Worker
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      VLESS_UUID: ${{ secrets.VLESS_UUID }}
+      VLESS_WS_PATH: ${{ secrets.VLESS_WS_PATH }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -62,7 +65,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Set VLESS Worker secrets when configured
-        if: ${{ secrets.VLESS_UUID != '' && secrets.VLESS_WS_PATH != '' }}
+        if: ${{ env.VLESS_UUID != '' && env.VLESS_WS_PATH != '' }}
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -82,7 +85,7 @@ jobs:
           printf '%s' "$VLESS_WS_PATH" | npx --yes wrangler@4 secret put VLESS_WS_PATH --config wrangler.jsonc
 
       - name: Report missing VLESS secrets
-        if: ${{ secrets.VLESS_UUID == '' || secrets.VLESS_WS_PATH == '' }}
+        if: ${{ env.VLESS_UUID == '' || env.VLESS_WS_PATH == '' }}
         run: |
           echo "::warning::VLESS secrets were not uploaded. Add repository Actions secrets VLESS_UUID and VLESS_WS_PATH to enable the tunnel endpoint."
 
