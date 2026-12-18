@@ -1,6 +1,17 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
+const cloudflareGlobals = {
+  console: 'readonly',
+  URL: 'readonly',
+  Response: 'readonly',
+  WebSocket: 'readonly',
+  WebSocketPair: 'readonly',
+  TextDecoder: 'readonly',
+  Uint8Array: 'readonly',
+  ArrayBuffer: 'readonly',
+};
+
 const nodeGlobals = {
   process: 'readonly',
   console: 'readonly',
@@ -30,6 +41,14 @@ export default tseslint.config(
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
+    },
+  },
+  {
+    files: ['functions/**/*.js', 'worker/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: cloudflareGlobals,
     },
   },
   {
