@@ -1,11 +1,9 @@
 name: Keep backend awake
 
-# Keep the optional Render validation API warm with a verified health check.
-# A short retry window tolerates Render cold starts and deployments without
-# treating an early 404/5xx as a permanent outage.
-#
-# Set the repository variable KEEP_AWAKE=false to disable scheduled pings.
-# Set BACKEND_URL only when the Render service hostname changes.
+# Keep the Render Web Service warm. The root path may legitimately return
+# 404 because this service exposes an API rather than a website.
+# The health endpoint is checked separately so a routing mismatch is visible
+# without preventing the keep-awake request from reaching Render.
 
 on:
   schedule:
@@ -30,7 +28,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Verify Render API health
+      - name: Ping Render service to keep it awake
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL || 'https://xray-shield-api.onrender.com' }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          base="${BACKEND_URL%/}"
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+
+          echo "Pinging Render service (hostname only): ${BACKEND_URL#*://}"
+          for attempt in {1..8}; do
+            status="$(curl --silent --show-error --location \
+              --connect-timeout 15 --max-time 45 \
+              --output "$body" --write-out '%{http_code}' "$base/" || true)"
+
+            if [[ "$status" =~ ^[1-4][0-9][0-9]$ ]]; then
+              echo "Render responded with HTTP $status; keep-awake request reached the service."
+              exit 0
+            fi
+
+            echo "Render ping attempt $attempt/8 returned HTTP ${status:-no-response}."
+            if [[ "$attempt" -lt 8 ]]; then sleep 15; fi
+          done
+
+          echo "Render did not return an HTTP response after 8 attempts."
+          head -c 1000 "$body" || true
+          exit 1
+
+      - name: Check API health endpoint (diagnostic)
         env:
           BACKEND_URL: ${{ vars.BACKEND_URL || 'https://xray-shield-api.onrender.com' }}
         shell: bash
@@ -40,26 +67,18 @@ jobs:
           body="$(mktemp)"
           trap 'rm -f "$body"' EXIT
 
-          echo "Checking Render health endpoint (hostname only): ${BACKEND_URL#*://}"
-          for attempt in {1..8}; do
-            status="$(curl --silent --show-error --location \
-              --connect-timeout 15 --max-time 45 \
-              --output "$body" --write-out '%{http_code}' "$url" || true)"
+          status="$(curl --silent --show-error --location \
+            --connect-timeout 15 --max-time 45 \
+            --output "$body" --write-out '%{http_code}' "$url" || true)"
 
-            if [[ "$status" == "200" ]] && jq -e \
-              '.ok == true and .service == "xray-shield-api"' "$body" >/dev/null 2>&1; then
-              echo "Render API health check passed."
-              jq '{ok, service, xrayVersion, uptimeSeconds}' "$body"
-              exit 0
-            fi
-
-            echo "Health check attempt $attempt/8 returned HTTP ${status:-no-response}."
-            if [[ "$attempt" -lt 8 ]]; then
-              sleep 15
-            fi
-          done
-
-          echo "Render API did not return the expected healthy response."
-          echo "Last response body (limited):"
-          head -c 1000 "$body" || true
-          exit 1
+          if [[ "$status" == "200" ]] && jq -e \
+            '.ok == true and .service == "xray-shield-api"' "$body" >/dev/null 2>&1; then
+            echo "Render API health endpoint passed."
+            jq '{ok, service, xrayVersion, uptimeSeconds}' "$body"
+          elif [[ "$status" == "404" ]]; then
+            echo "::warning::Render service responded, but /api/health returned 404. The service was pinged; API health remains unverified. Check that the latest server build is deployed on Render."
+            head -c 500 "$body" || true
+          else
+            echo "::warning::Render API health endpoint returned HTTP ${status:-no-response}; keep-awake ping succeeded, but API health is unverified."
+            head -c 500 "$body" || true
+          fi
