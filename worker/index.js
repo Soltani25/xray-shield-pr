@@ -12,43 +12,56 @@ function logWorkerError(scope, error) {
   console.error("[xray-shield-pr]", scope, message, stack || "");
 }
 
+function errorResponse(message, status = 500) {
+  return new Response(message, {
+    status,
+    headers: NO_STORE_HEADERS,
+  });
+}
+
 export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-
-    if (pathname.startsWith("/tunnel/")) {
-      try {
-        return await handleVlessRequest({ request, env });
-      } catch (error) {
-        logWorkerError("VLESS route failed", error);
-        return new Response("Tunnel temporarily unavailable", {
-          status: 503,
-          headers: NO_STORE_HEADERS,
-        });
-      }
-    }
-
-    // Fail with a useful log instead of an opaque Error 1101 if the
-    // Static Assets binding was not attached to this deployment.
-    if (!env?.ASSETS || typeof env.ASSETS.fetch !== "function") {
-      console.error(
-        "[xray-shield-pr] Static Assets binding ASSETS is missing. " +
-          "Check wrangler.jsonc assets.binding and the deployed Worker version.",
-      );
-      return new Response("Static Assets binding is not configured", {
-        status: 503,
-        headers: NO_STORE_HEADERS,
-      });
-    }
-
+  async fetch(request, env, ctx) {
     try {
-      return await env.ASSETS.fetch(request);
+      if (!request || typeof request.url !== "string") {
+        return errorResponse("Invalid request", 400);
+      }
+
+      const { pathname } = new URL(request.url);
+
+      if (pathname.startsWith("/tunnel/")) {
+        try {
+          const response = await handleVlessRequest({ request, env, ctx });
+          if (!(response instanceof Response)) {
+            throw new TypeError("VLESS handler did not return a Response");
+          }
+          return response;
+        } catch (error) {
+          logWorkerError("VLESS route failed", error);
+          return errorResponse("Tunnel temporarily unavailable", 503);
+        }
+      }
+
+      if (!env?.ASSETS || typeof env.ASSETS.fetch !== "function") {
+        console.error(
+          "[xray-shield-pr] Static Assets binding ASSETS is missing. " +
+            "Check wrangler.jsonc assets.binding and the deployed Worker version.",
+        );
+        return errorResponse("Static Assets binding is not configured", 503);
+      }
+
+      try {
+        const response = await env.ASSETS.fetch(request);
+        if (!(response instanceof Response)) {
+          throw new TypeError("ASSETS.fetch did not return a Response");
+        }
+        return response;
+      } catch (error) {
+        logWorkerError("Static Assets fetch failed", error);
+        return errorResponse("Static site temporarily unavailable", 503);
+      }
     } catch (error) {
-      logWorkerError("Static Assets fetch failed", error);
-      return new Response("Static site temporarily unavailable", {
-        status: 503,
-        headers: NO_STORE_HEADERS,
-      });
+      logWorkerError("Unhandled fetch exception", error);
+      return errorResponse("Worker internal error", 500);
     }
   },
 };
