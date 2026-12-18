@@ -43,7 +43,7 @@ async function handleVless(webSocket, expectedUuid) {
       .then(() => writeMessage(event.data))
       .catch(() => {
         closed = true;
-        try { remoteSocket?.close(); } catch {}
+        try { remoteSocket?.close(); } catch { /* Socket may already be closed. */ }
         safeClose(webSocket);
       });
   });
@@ -53,7 +53,7 @@ async function handleVless(webSocket, expectedUuid) {
 
   function closeRemote() {
     closed = true;
-    try { remoteSocket?.close(); } catch {}
+    try { remoteSocket?.close(); } catch { /* Socket may already be closed. */ }
   }
 
   async function writeMessage(data) {
@@ -131,5 +131,7 @@ function safeClose(webSocket) {
     if (webSocket.readyState === WebSocket.OPEN || webSocket.readyState === WebSocket.CONNECTING) {
       webSocket.close();
     }
-  } catch {}
+  } catch {
+    // The WebSocket may already be closed by the peer.
+  }
 }
