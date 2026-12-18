@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "xray-shield-pr",
   "main": "./worker/index.js",
+  "account_id": "bf597f3e5165a05c7025a98be7aa7795",
   "compatibility_date": "2026-12-18",
   "observability": {
     "enabled": true
