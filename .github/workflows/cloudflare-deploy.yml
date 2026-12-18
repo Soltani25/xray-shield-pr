@@ -34,8 +34,71 @@ jobs:
       - name: Build frontend assets
         run: npm run build
 
+      - name: Verify static asset output
+        run: |
+          test -s dist/index.html
+          node --input-type=module <<'NODE'
+          import { readFileSync, existsSync } from "node:fs";
+          import { resolve } from "node:path";
+          const html = readFileSync("dist/index.html", "utf8");
+          if (!/<html[\\s>]/i.test(html)) throw new Error("dist/index.html is not a valid HTML document");
+          const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+          const assets = refs.filter((ref) => /(?:^|\\/)assets\\//.test(ref));
+          if (!assets.some((ref) => /\\.js(?:[?#]|$)/i.test(ref))) throw new Error("No built JavaScript asset is referenced by index.html");
+          if (!assets.some((ref) => /\\.css(?:[?#]|$)/i.test(ref))) throw new Error("No built CSS asset is referenced by index.html");
+          for (const ref of assets) {
+            const clean = ref.split(/[?#]/, 1)[0].replace(/^\\//, "");
+            if (!existsSync(resolve("dist", clean))) throw new Error("Missing built asset: " + clean);
+          }
+          console.log("Verified dist/index.html and", assets.length, "referenced asset files.");
+          NODE
+          echo "Build output:"
+          find dist -maxdepth 2 -type f -printf '%p (%s bytes)\\n' | sort
+
       - name: Deploy Worker
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Set VLESS Worker secrets when configured
+        if: ${{ secrets.VLESS_UUID != '' && secrets.VLESS_WS_PATH != '' }}
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VLESS_UUID: ${{ secrets.VLESS_UUID }}
+          VLESS_WS_PATH: ${{ secrets.VLESS_WS_PATH }}
+        run: |
+          if [[ ! "$VLESS_UUID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::VLESS_UUID is not a valid UUID. Configure the GitHub Actions secret VLESS_UUID."
+            exit 1
+          fi
+          if [[ "$VLESS_WS_PATH" != /tunnel/* || ${#VLESS_WS_PATH} -lt 24 || "$VLESS_WS_PATH" == *..* || ! "$VLESS_WS_PATH" =~ ^/tunnel/[A-Za-z0-9._~-]+$ ]]; then
+            echo "::error::VLESS_WS_PATH must start with /tunnel/, contain only URL-safe characters, and be at least 24 characters long."
+            exit 1
+          fi
+          printf '%s' "$VLESS_UUID" | npx --yes wrangler@4 secret put VLESS_UUID --config wrangler.jsonc
+          printf '%s' "$VLESS_WS_PATH" | npx --yes wrangler@4 secret put VLESS_WS_PATH --config wrangler.jsonc
+
+      - name: Report missing VLESS secrets
+        if: ${{ secrets.VLESS_UUID == '' || secrets.VLESS_WS_PATH == '' }}
+        run: |
+          echo "::warning::VLESS secrets were not uploaded. Add repository Actions secrets VLESS_UUID and VLESS_WS_PATH to enable the tunnel endpoint."
+
+      - name: Smoke test deployed homepage
+        shell: bash
+        run: |
+          url="https://xray-shield-pr.danisadryiran.workers.dev/"
+          for attempt in {1..8}; do
+            status="$(curl -sS --max-time 20 -o /tmp/worker-home.html -w '%{http_code}' "$url" || true)"
+            if [[ "$status" == "200" ]] && grep -Eiq '<!doctype html|<html' /tmp/worker-home.html; then
+              echo "Homepage smoke test passed (HTTP 200, HTML document returned)."
+              exit 0
+            fi
+            echo "Homepage not ready or unhealthy (attempt $attempt, HTTP $status); retrying..."
+            sleep 5
+          done
+          echo "::error::Homepage smoke test failed. Last HTTP status: $status"
+          if [[ -f /tmp/worker-home.html ]]; then head -c 1000 /tmp/worker-home.html; fi
+          exit 1
