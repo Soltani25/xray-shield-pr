@@ -12,8 +12,8 @@ export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const upgrade = request.headers.get("Upgrade") || "";
 
-  // A Pages Function is only a transport endpoint on the secret route.
-  // All other requests receive a non-descriptive 404.
+  // This handler is mounted only by the dedicated tunnel Worker.
+  // Only the secret WebSocket route is accepted; all other requests get 404.
   if (request.method !== "GET" || upgrade.toLowerCase() !== "websocket") {
     return notFound();
   }
