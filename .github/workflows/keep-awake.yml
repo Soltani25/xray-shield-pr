@@ -67,18 +67,21 @@ jobs:
           body="$(mktemp)"
           trap 'rm -f "$body"' EXIT
 
-          status="$(curl --silent --show-error --location \
-            --connect-timeout 15 --max-time 45 \
-            --output "$body" --write-out '%{http_code}' "$url" || true)"
+          for attempt in {1..8}; do
+            status="$(curl --silent --show-error --location \
+              --connect-timeout 15 --max-time 45 \
+              --output "$body" --write-out '%{http_code}' "$url" || true)"
 
-          if [[ "$status" == "200" ]] && jq -e \
-            '.ok == true and .service == "xray-shield-api"' "$body" >/dev/null 2>&1; then
-            echo "Render API health endpoint passed."
-            jq '{ok, service, xrayVersion, uptimeSeconds}' "$body"
-          elif [[ "$status" == "404" ]]; then
-            echo "::warning::Render service responded, but /api/health returned 404. The service was pinged; API health remains unverified. Check that the latest server build is deployed on Render."
-            head -c 500 "$body" || true
-          else
-            echo "::warning::Render API health endpoint returned HTTP ${status:-no-response}; keep-awake ping succeeded, but API health is unverified."
-            head -c 500 "$body" || true
-          fi
+            if [[ "$status" == "200" ]] && jq -e \
+              '.ok == true and .service == "xray-shield-api"' "$body" >/dev/null 2>&1; then
+              echo "Render API health endpoint passed."
+              jq '{ok, service, xrayVersion, uptimeSeconds}' "$body"
+              exit 0
+            fi
+
+            echo "API health attempt $attempt/8 returned HTTP ${status:-no-response}."
+            if [[ "$attempt" -lt 8 ]]; then sleep 15; fi
+          done
+
+          echo "::warning::Render responded to the keep-awake ping, but its API health endpoint did not return the expected JSON."
+          head -c 500 "$body" || true
