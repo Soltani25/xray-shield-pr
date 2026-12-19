@@ -214,4 +214,4 @@ Render بعد از **۱۵ دقیقه بدون ترافیک ورودی** سروی
 - سایت استاتیک: `https://xray-shield-pr.danisadryiran.workers.dev`
 - Worker تونل: `https://xray-shield-tunnel.danisadryiran.workers.dev`
 
-تنظیمات و راهنمای Secretهای VLESS در فایل [CLOUDFLARE-VLESS.md](./CLOUDFLARE-VLESS.md) قرار دارد. تونل تا زمان تعریف Secretهای `VLESS_UUID` و `VLESS_WS_PATH` فعال نمی‌شود. تست انتشار، HTML و فایل‌های JavaScript/CSS منتشرشده و بارگذاری ماژول WebSocket تونل را نیز بررسی می‌کند.
+تنظیمات و راهنمای Secretهای VLESS در فایل [CLOUDFLARE-VLESS.md](./CLOUDFLARE-VLESS.md) قرار دارد. تونل تا زمان تعریف Secretهای `VLESS_UUID` و `VLESS_WS_PATH` فعال نمی‌شود. تست انتشار، HTML و فایل‌های JavaScript/CSS منتشرشده و بارگذاری ماژول WebSocket تونل را نیز بررسی می‌کند و در صورت خطای Runtime، تلاش می‌کند استثنای Cloudflare را در لاگ انتشار ثبت کند.
