@@ -131,7 +131,7 @@ jobs:
             echo "Asset check passed: $asset"
           done < /tmp/deployed-assets.txt
 
-          tunnel_status="$(curl -sS --max-time 20 -o /tmp/tunnel-check.txt -w '%{http_code}' "$tunnel" || true)"
+          tunnel_status="$(curl -sS --max-time 20 -H "Connection: Upgrade" -H "Upgrade: websocket" -o /tmp/tunnel-check.txt -w '%{http_code}' "$tunnel" || true)"
           if [[ "$tunnel_status" != "404" ]]; then
             echo "::error::Tunnel Worker runtime check expected HTTP 404 for an invalid path; got $tunnel_status."
             if [[ -f /tmp/tunnel-check.txt ]]; then head -c 1000 /tmp/tunnel-check.txt; fi
