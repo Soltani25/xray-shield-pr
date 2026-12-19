@@ -3,9 +3,5 @@
   "name": "xray-shield-tunnel",
   "main": "./worker/tunnel.js",
   "account_id": "bf597f3e5165a05c7025a98be7aa7795",
-  "compatibility_date": "2026-12-18",
-  "upload_source_maps": true,
-  "observability": {
-    "enabled": true
-  }
+  "compatibility_date": "2025-01-01"
 }
