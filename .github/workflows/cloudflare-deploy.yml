@@ -101,15 +101,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set +e
-          timeout 18s npx --yes wrangler@4 tail xray-shield-tunnel --format json --status error > /tmp/tunnel-tail.log 2>&1 &
+          timeout 35s npx --yes wrangler@4 tail xray-shield-tunnel --config wrangler.tunnel.jsonc --format json > /tmp/tunnel-tail.log 2>&1 &
           tail_pid=$!
-          sleep 4
-          curl -sS --max-time 10 -H "Connection: Upgrade" -H "Upgrade: websocket" "https://xray-shield-tunnel.danisadryiran.workers.dev/tunnel/__runtime_check__" -o /dev/null
-          sleep 4
+          sleep 10
+          curl -sS --max-time 10 -H "Connection: Upgrade" -H "Upgrade: websocket" "https://xray-shield-tunnel.danisadiran.workers.dev/tunnel/__runtime_check__" -o /dev/null
+          sleep 8
           kill "$tail_pid" 2>/dev/null
-          wait "$tail_pid" 2>/dev/null
+          wait "$tail_pid"
+          tail_exit=$?
+          echo "Wrangler tail exit code: $tail_exit"
           echo "Cloudflare tunnel runtime diagnostics:"
           cat /tmp/tunnel-tail.log
+          find "$HOME/.config/.wrangler/logs" -type f -mmin -5 -print -exec cat {} \; 2>/dev/null || true
 
       - name: Smoke test website and tunnel runtime
         shell: bash
