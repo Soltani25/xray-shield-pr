@@ -101,7 +101,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set +e
-          timeout 18s npx --yes wrangler@4 tail xray-shield-tunnel --format json --status error --sampling-rate 1 > /tmp/tunnel-tail.log 2>&1 &
+          timeout 18s npx --yes wrangler@4 tail xray-shield-tunnel --format json --status error > /tmp/tunnel-tail.log 2>&1 &
           tail_pid=$!
           sleep 4
           curl -sS --max-time 10 -H "Connection: Upgrade" -H "Upgrade: websocket" "https://xray-shield-tunnel.danisadryiran.workers.dev/tunnel/__runtime_check__" -o /dev/null
