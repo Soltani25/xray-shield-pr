@@ -5,7 +5,8 @@ const HEADERS = {
 };
 
 export default {
-  async fetch() {
+  async fetch(request) {
+    console.log("[xray-shield-tunnel] fetch entered", request.url);
     return new Response("Tunnel runtime online; protocol handler isolated", {
       status: 404,
       headers: HEADERS,
